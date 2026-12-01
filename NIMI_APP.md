@@ -18,6 +18,6 @@ To publish, open **Share** and enter the HTTPS origin of a Reactive Resume insta
 
 ## Availability and help
 
-The Windows development workspace has been used to save a resume, apply a model suggestion to a copy, export and re-import a three-page PDF, and transcribe a recorded interview answer. An installed Windows package needs the official Nimi Runtime service. The hosted browser entry currently provides Nimi sign-in. Independent Reactive Resume login and access to PC documents from that browser are pending. Spoken question playback and audio-file analysis in the assistant are still under verification. macOS and publication to an external instance have not been tested.
+The Windows development workspace has been used to save a resume, apply a model suggestion to a copy, export and re-import a three-page PDF, transcribe a recorded interview answer and play a synthesized question. An installed Windows package needs the official Nimi Runtime service. The hosted browser entry currently provides Nimi sign-in. Independent Reactive Resume login and access to PC documents from that browser are pending. Direct audio-file analysis in the assistant returned a provider timeout during verification. macOS and publication to an external instance have not been tested.
 
 Reactive Resume is by Amruth Pillai and contributors, under the MIT License. [User guide](https://docs.rxresu.me) · [Nimi edition support](https://github.com/nimiplatform/reactive-resume/issues)

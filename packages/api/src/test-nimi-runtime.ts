@@ -16,7 +16,8 @@ export function testResumeRuntime() {
 		artifacts: { read: unused, upload: unused },
 		voiceAssets: { list: unused, delete: unused },
 	});
-	const aiConfig: Pick<NimiLocalAppAIConfigClient, "get"> = {
+	const aiConfig: Pick<NimiLocalAppAIConfigClient, "get" | "listOptions"> = {
+		listOptions: unused,
 		get() {
 			if (!state.available)
 				return Promise.resolve({ config: null, revision: record.revision, effectiveSelections: [] });

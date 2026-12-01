@@ -7,7 +7,7 @@ import { readResumePdf } from "./resume-pdf";
 
 type Runtime = {
 	ai: NimiLocalAppAIConsumptionClient;
-	aiConfig: Pick<NimiLocalAppAIConfigClient, "get">;
+	aiConfig: Pick<NimiLocalAppAIConfigClient, "get" | "listOptions">;
 	signal: AbortSignal;
 	textModel?: string;
 	selection?: {

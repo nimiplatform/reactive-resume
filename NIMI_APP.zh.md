@@ -18,6 +18,6 @@
 
 ## 可用范围与帮助
 
-Windows 开发版已实测保存简历、将模型建议应用到副本、导出并重新导入三页 PDF，以及把面试回答录音转成文字。Windows 安装版需要正式 Nimi Runtime 服务。浏览器入口目前可进行 Nimi 登录，独立业务登录和访问主 PC 文档仍在适配中。面试问题朗读、助手分析音频附件仍待验收。macOS 和外部实例发布尚未实测。
+Windows 开发版已实测保存简历、将模型建议应用到副本、导出并重新导入三页 PDF，把面试回答录音转成文字，并播放模型朗读的面试问题。Windows 安装版需要正式 Nimi Runtime 服务。浏览器入口目前可进行 Nimi 登录，独立业务登录和访问主 PC 文档仍在适配中。助手直接分析音频附件时遇到模型服务超时，这条路径仍待验收。macOS 和外部实例发布尚未实测。
 
 Reactive Resume 由 Amruth Pillai 和贡献者开发，采用 MIT 许可证。[用户指南](https://docs.rxresu.me) · [Nimi 版本问题反馈](https://github.com/nimiplatform/reactive-resume/issues)

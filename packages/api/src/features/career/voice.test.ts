@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
 	provider: vi.fn(),
 	submit: vi.fn(),
 	observe: vi.fn(),
+	voices: vi.fn(),
+	observeAudio: vi.fn(),
+	readArtifact: vi.fn(),
 	record: vi.fn(),
 	requireApplication: vi.fn(),
 	insert: vi.fn(),
@@ -28,17 +31,21 @@ vi.mock("../ai/runtime", () => ({
 	resumeRuntime: () => ({
 		signal: new AbortController().signal,
 		selection: { configRef: "practice" },
-		ai: { scenarioJobs: { submit: mocks.submit } },
+		aiConfig: { listOptions: mocks.voices },
+		ai: { scenarioJobs: { submit: mocks.submit }, artifacts: { read: mocks.readArtifact } },
 	}),
 }));
-vi.mock("@nimiplatform/kit/features/generation/runtime", () => ({ observeRuntimeSpeechTranscribe: mocks.observe }));
+vi.mock("@nimiplatform/kit/features/generation/runtime", () => ({
+	observeRuntimeSpeechTranscribe: mocks.observe,
+	observeRuntimeSpeechSynthesize: mocks.observeAudio,
+}));
 vi.mock("../ai/usage", async (original) => ({
 	...(await original<typeof import("../ai/usage")>()),
 	recordInferenceAttempt: mocks.record,
 }));
 
 const client = createRouterClient(careerVoiceRouter, {
-	context: { user: { id: "owner" }, reqHeaders: new Headers() } as never,
+	context: { user: { id: "owner" }, locale: "zh-CN", reqHeaders: new Headers() } as never,
 });
 const provider = {
 	configRef: "practice",
@@ -153,4 +160,28 @@ describe("career voice transcription", () => {
 		expect(mocks.submit).toHaveBeenCalledTimes(1);
 		expect(mocks.insert).not.toHaveBeenCalled();
 	});
+});
+
+it("uses an advertised voice for the question and reads the completed audio artifact", async () => {
+	mocks.provider.mockResolvedValue({ ...provider, voiceModels: { speech: ["Read aloud"], transcription: [] } });
+	mocks.voices.mockResolvedValue({
+		kind: "preset-voices",
+		options: [
+			{ voiceId: "english", supportedLangs: ["en"] },
+			{ voiceId: "speaker-two", supportedLangs: ["zh"] },
+		],
+	});
+	mocks.observeAudio.mockResolvedValue({
+		ok: true,
+		output: { artifacts: [{ artifactId: "question-audio", mimeType: "audio/mpeg" }] },
+	});
+	mocks.readArtifact.mockResolvedValue({ bytes: Uint8Array.from([1, 2, 3]), mimeType: "audio/mpeg" });
+	await expect(
+		client.speak({ providerId: provider.id, model: "Read aloud", text: "请介绍你的一个项目。" }),
+	).resolves.toEqual({ audio: "AQID", mediaType: "audio/mpeg" });
+	expect(mocks.submit).toHaveBeenCalledWith(
+		expect.objectContaining({ type: "speech-synthesize", voiceRef: { type: "preset", id: "speaker-two" } }),
+		{ configRef: "practice" },
+	);
+	expect(mocks.readArtifact).toHaveBeenCalledExactlyOnceWith("question-audio");
 });

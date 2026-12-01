@@ -3,7 +3,7 @@ import {
 	observeRuntimeSpeechSynthesize,
 	observeRuntimeSpeechTranscribe,
 } from "@nimiplatform/kit/features/generation/runtime";
-import { isNimiError } from "@nimiplatform/sdk";
+import { asNimiError } from "@nimiplatform/sdk";
 import { createNimiLocalAppRuntimeScenarioJobClient } from "@nimiplatform/sdk/app";
 import { ORPCError } from "@orpc/client";
 import { and, eq, isNull, desc } from "drizzle-orm";
@@ -211,9 +211,18 @@ export const careerVoiceRouter = {
 			const connection = await voiceConnection(context.user.id, input.providerId, "speech", input.model);
 			await aiProvidersService.authorize({ userId: context.user.id, id: connection.captured.id });
 			signal?.throwIfAborted();
+			let stage = "start reading this question";
 			try {
 				const scope = resumeRuntime();
 				const lifetime = AbortSignal.any([scope.signal, AbortSignal.timeout(30_000), ...(signal ? [signal] : [])]);
+				const catalog = await scope.aiConfig.listOptions({ kind: "preset-voices" });
+				lifetime.throwIfAborted();
+				if (catalog.kind !== "preset-voices")
+					throw new ORPCError("BAD_GATEWAY", { message: "Nimi returned an unexpected voice catalog." });
+				const language = context.locale.split("-")[0];
+				const voice =
+					catalog.options.find((option) => option.supportedLangs.some((tag) => tag.split("-")[0] === language)) ??
+					catalog.options[0];
 				await recordInferenceAttempt(connection.usage, "nimi", input.model, lifetime);
 				const submitted = await scope.ai.scenarioJobs.submit(
 					{
@@ -222,12 +231,13 @@ export const careerVoiceRouter = {
 						language: "",
 						audioFormat: "",
 						emotion: "",
-						voiceRef: null,
+						voiceRef: voice ? { type: "preset", id: voice.voiceId } : null,
 						timingMode: "none",
 						voiceRenderHints: null,
 					},
 					{ configRef: connection.captured.configRef },
 				);
+				stage = "finish reading this question";
 				const result = await observeRuntimeSpeechSynthesize({
 					runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.ai) },
 					jobId: submitted.job.jobId,
@@ -239,15 +249,14 @@ export const careerVoiceRouter = {
 				const artifact = result.output.artifacts.find((item) => item.mimeType.startsWith("audio/"));
 				if (!artifact?.artifactId)
 					throw new ORPCError("BAD_GATEWAY", { message: "Nimi returned no playable audio for this question." });
+				stage = "open the generated audio";
 				const audio = await scope.ai.artifacts.read(artifact.artifactId);
 				lifetime.throwIfAborted();
 				return { audio: Buffer.from(audio.bytes).toString("base64"), mediaType: audio.mimeType };
 			} catch (cause) {
 				if (cause instanceof ORPCError) throw cause;
 				throw new ORPCError("BAD_GATEWAY", {
-					message: isNimiError(cause)
-						? `Nimi could not read this question aloud (${cause.reasonCode}).`
-						: "Spoken audio is unavailable. Continue with the text question.",
+					message: `Nimi could not ${stage} (${asNimiError(cause).reasonCode}). Continue with the text question.`,
 				});
 			}
 		}),
