@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AI_PROVIDER_DEFAULT_BASE_URLS } from "./defaults";
 
 const AI_PROVIDERS = [
+	"nimi",
 	"openai",
 	"anthropic",
 	"gemini",
@@ -54,6 +55,7 @@ export function supportsNativeWebSearch(input: { provider: AIProvider; baseURL?:
 // Brand names, used when a message has to name the provider outside a translated UI string. Every
 // such message opens with this value, so the generic fallback is capitalised to match.
 export const AI_PROVIDER_DISPLAY_NAMES: Record<AIProvider, string> = {
+	nimi: "Nimi",
 	openai: "OpenAI",
 	anthropic: "Anthropic",
 	gemini: "Google Gemini",
@@ -104,4 +106,9 @@ export type AiVoiceOperation = { kind: "speech" | "transcription"; model: string
 /** Opaque provider-owned recipient identity, plus the concrete voice operation when used. */
 export function aiDestination(provider: { id: string; recipientVersion: string }, voice?: AiVoiceOperation) {
 	return JSON.stringify([provider.id, provider.recipientVersion, ...(voice ? [voice] : [])]);
+}
+
+/** Runtime readiness and an upstream connection test have distinct status values. */
+export function isUsableAiProvider(provider: { enabled: boolean; testStatus: string; provider: string }) {
+	return provider.enabled && provider.testStatus === (provider.provider === "nimi" ? "ready" : "success");
 }

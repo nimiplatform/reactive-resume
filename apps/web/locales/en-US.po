@@ -1724,8 +1724,8 @@ msgid "{passed} of {total} checks pass · updates as you edit"
 msgstr "{passed} of {total} checks pass · updates as you edit"
 
 #: src/features/settings/ai/providers.tsx
-msgid "{pausedSchedules, plural, one {The schedule that uses it is paused.} other {# schedules that use it are paused.}}"
-msgstr "{pausedSchedules, plural, one {The schedule that uses it is paused.} other {# schedules that use it are paused.}}"
+#~ msgid "{pausedSchedules, plural, one {The schedule that uses it is paused.} other {# schedules that use it are paused.}}"
+#~ msgstr "{pausedSchedules, plural, one {The schedule that uses it is paused.} other {# schedules that use it are paused.}}"
 
 #: src/features/resume/editor/check/page-layer.tsx
 msgid "{pending, plural, one {# suggested rewrite on this page · nothing changes until you accept} other {# suggested rewrites on this page · nothing changes until you accept}}"
@@ -2602,8 +2602,8 @@ msgid "Add {suggestion}"
 msgstr "Add {suggestion}"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Add a connection"
-msgstr "Add a connection"
+#~ msgid "Add a connection"
+#~ msgstr "Add a connection"
 
 #: src/features/career/workspace/overview.tsx
 msgid "Add a contact"
@@ -2956,8 +2956,8 @@ msgstr "Add your preferences and a few facts about your work. The coach, Fit and
 
 #. placeholder {0}: shortDate(provider.createdAt)
 #: src/features/settings/ai/providers.tsx
-msgid "added {0}"
-msgstr "added {0}"
+#~ msgid "added {0}"
+#~ msgstr "added {0}"
 
 #. placeholder {0}: isolate(role.trim())
 #. placeholder {1}: isolate(company.trim())
@@ -3073,13 +3073,12 @@ msgid "AI connections are unavailable."
 msgstr "AI connections are unavailable."
 
 #: src/features/ai/set-up-ai.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "AI connections aren't available on this server until ENCRYPTION_SECRET is set."
 msgstr "AI connections aren't available on this server until ENCRYPTION_SECRET is set."
 
 #: src/features/settings/ai/providers.tsx
-msgid "AI connections couldn't be loaded. Reload to try again."
-msgstr "AI connections couldn't be loaded. Reload to try again."
+#~ msgid "AI connections couldn't be loaded. Reload to try again."
+#~ msgstr "AI connections couldn't be loaded. Reload to try again."
 
 #: src/features/career/hooks.ts
 msgid "AI connections haven't loaded. Try again before generating."
@@ -3101,6 +3100,10 @@ msgstr "AI features use your own provider. The key is encrypted on the server an
 #: src/features/settings/ai/next-steps.tsx
 msgid "AI is ready"
 msgstr "AI is ready"
+
+#: src/features/settings/ai/providers.tsx
+msgid "AI models"
+msgstr "AI models"
 
 #: src/features/documents/import/import-page.tsx
 msgid "AI optional"
@@ -4570,7 +4573,6 @@ msgstr "Can't scan? Enter this key in the app:"
 #: src/features/settings/account/data.tsx
 #: src/features/settings/account/profile.tsx
 #: src/features/settings/ai/api-keys.tsx
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/web-access.tsx
 #: src/features/settings/profile.tsx
 #: src/hooks/use-confirm.tsx
@@ -4734,8 +4736,8 @@ msgid "Changing it sends a confirmation to the new address."
 msgstr "Changing it sends a confirmation to the new address."
 
 #: src/features/settings/ai/providers.tsx
-msgid "Changing the key, model or address pauses scheduled AI work. Turn each schedule on again to approve where it sends."
-msgstr "Changing the key, model or address pauses scheduled AI work. Turn each schedule on again to approve where it sends."
+#~ msgid "Changing the key, model or address pauses scheduled AI work. Turn each schedule on again to approve where it sends."
+#~ msgstr "Changing the key, model or address pauses scheduled AI work. Turn each schedule on again to approve where it sends."
 
 #: src/dialogs/auth/change-password.tsx
 msgid "Changing your password…"
@@ -4975,6 +4977,10 @@ msgstr "Choose a file"
 msgid "Choose a file to import"
 msgstr "Choose a file to import"
 
+#: src/features/career/workspace/practise.tsx
+msgid "Choose a model in Nimi model settings."
+msgstr "Choose a model in Nimi model settings."
+
 #: src/features/auth/pages/reset-password.tsx
 msgid "Choose a new password"
 msgstr "Choose a new password"
@@ -5013,6 +5019,14 @@ msgstr "Choose a stage"
 #: src/libs/orpc/ai-consent.ts
 msgid "Choose a tested AI provider before sharing data."
 msgstr "Choose a tested AI provider before sharing data."
+
+#: src/features/career/workspace/practise.tsx
+msgid "Choose a transcription model in Nimi model settings, or type your answer."
+msgstr "Choose a transcription model in Nimi model settings, or type your answer."
+
+#: src/features/career/workspace/practise.tsx
+msgid "Choose a transcription or speech model in Nimi model settings to use voice practice."
+msgstr "Choose a transcription or speech model in Nimi model settings to use voice practice."
 
 #: src/features/career/offer-entry.tsx
 msgid "Choose a valid date and time in {timeZone}, or clear the deadline."
@@ -5066,6 +5080,10 @@ msgstr "Choose documents and prepare your form answers"
 #: src/features/settings/ai/provider-model.tsx
 msgid "Choose model"
 msgstr "Choose model"
+
+#: src/features/settings/ai/providers.tsx
+msgid "Choose text, transcription and speech models for your resume workspace in Nimi."
+msgstr "Choose text, transcription and speech models for your resume workspace in Nimi."
 
 #: src/features/applications/components/list-view.tsx
 msgid "Choose up to 200 applications per bulk action."
@@ -5237,7 +5255,6 @@ msgstr "close"
 #: src/features/settings/account/backup-codes.tsx
 #: src/features/settings/ai/api-keys.tsx
 #: src/features/settings/ai/next-steps.tsx
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/web-access.tsx
 #: src/features/settings/profile.tsx
 #: src/features/templates/gallery.tsx
@@ -5569,7 +5586,6 @@ msgid "Connect another…"
 msgstr "Connect another…"
 
 #: src/features/settings/account/security.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Connected"
 msgstr "Connected"
 
@@ -5604,8 +5620,8 @@ msgid "Connection: {text}"
 msgstr "Connection: {text}"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Connections"
-msgstr "Connections"
+#~ msgid "Connections"
+#~ msgstr "Connections"
 
 #: src/dialogs/resume/template/data.ts
 msgctxt "Template style tag"
@@ -6067,8 +6083,8 @@ msgid "Couldn't delete the application. Try again."
 msgstr "Couldn't delete the application. Try again."
 
 #: src/features/settings/ai/providers.tsx
-msgid "Couldn't delete the connection. Try again."
-msgstr "Couldn't delete the connection. Try again."
+#~ msgid "Couldn't delete the connection. Try again."
+#~ msgstr "Couldn't delete the connection. Try again."
 
 #: src/features/applications/components/interview-dialog.tsx
 msgid "Couldn't delete the interview. Try again."
@@ -6279,8 +6295,8 @@ msgid "Couldn't make the link. Try again."
 msgstr "Couldn't make the link. Try again."
 
 #: src/features/settings/ai/providers.tsx
-msgid "Couldn't make this connection the default. Try again."
-msgstr "Couldn't make this connection the default. Try again."
+#~ msgid "Couldn't make this connection the default. Try again."
+#~ msgstr "Couldn't make this connection the default. Try again."
 
 #: src/features/career/workspace/apply.tsx
 msgid "Couldn't mark it as applied. Try again."
@@ -6470,7 +6486,6 @@ msgstr "Couldn't save that to Knowledge. Try again."
 msgid "Couldn't save the change. Try again."
 msgstr "Couldn't save the change. Try again."
 
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/web-access.tsx
 msgid "Couldn't save the connection. Try again."
 msgstr "Couldn't save the connection. Try again."
@@ -6674,8 +6689,8 @@ msgid "Couldn't turn on two-step verification. Check your password and try again
 msgstr "Couldn't turn on two-step verification. Check your password and try again."
 
 #: src/features/settings/ai/providers.tsx
-msgid "Couldn't turn the connection on or off. Try again."
-msgstr "Couldn't turn the connection on or off. Try again."
+#~ msgid "Couldn't turn the connection on or off. Try again."
+#~ msgstr "Couldn't turn the connection on or off. Try again."
 
 #: src/features/documents/document-actions.tsx
 msgid "Couldn't unarchive the document. Try again."
@@ -7249,7 +7264,6 @@ msgstr "Deep breath."
 #: src/features/documents/import/import-page.tsx
 #: src/features/resume/editor/write/rich-text-editor-field.tsx
 #: src/features/resume/editor/write/section-view.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Default"
 msgstr "Default"
 
@@ -7276,8 +7290,8 @@ msgstr "Delete “{0}” permanently?"
 
 #. placeholder {0}: provider.label
 #: src/features/settings/ai/providers.tsx
-msgid "Delete “{0}”?"
-msgstr "Delete “{0}”?"
+#~ msgid "Delete “{0}”?"
+#~ msgstr "Delete “{0}”?"
 
 #: src/features/resume/share/history-tab.tsx
 msgid "Delete “{title}”?"
@@ -7294,8 +7308,8 @@ msgid "Delete account"
 msgstr "Delete account"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Delete connection"
-msgstr "Delete connection"
+#~ msgid "Delete connection"
+#~ msgstr "Delete connection"
 
 #: src/features/assistant/assistant-panel.tsx
 msgid "Delete conversation"
@@ -7398,7 +7412,6 @@ msgid "Delete your documents and account data."
 msgstr "Delete your documents and account data."
 
 #: src/features/applications/components/detail/activity.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Delete…"
 msgstr "Delete…"
 
@@ -8031,7 +8044,6 @@ msgstr "Earthy"
 #: src/features/resume/editor/write/entry-row.tsx
 #: src/features/resume/editor/write/picture-settings.tsx
 #: src/features/settings/account/profile.tsx
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/profile.tsx
 msgid "Edit"
 msgstr "Edit"
@@ -8078,8 +8090,8 @@ msgid "Edit color {0}"
 msgstr "Edit color {0}"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Edit connection"
-msgstr "Edit connection"
+#~ msgid "Edit connection"
+#~ msgstr "Edit connection"
 
 #: src/features/career/workspace/preparation.tsx
 msgid "Edit cover letter"
@@ -8781,8 +8793,8 @@ msgid "Facts, stories and preferences that are switched on in Knowledge"
 msgstr "Facts, stories and preferences that are switched on in Knowledge"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Failed"
-msgstr "Failed"
+#~ msgid "Failed"
+#~ msgstr "Failed"
 
 #. placeholder {0}: day(row.nextRunAt)
 #: src/features/career/schedules.tsx
@@ -8805,8 +8817,8 @@ msgstr "Fast model"
 #. placeholder {0}: provider.fastModel ?? provider.model
 #. placeholder {1}: provider.capableModel ?? provider.model
 #: src/features/settings/ai/providers.tsx
-msgid "Fast: {0} · Capable: {1}"
-msgstr "Fast: {0} · Capable: {1}"
+#~ msgid "Fast: {0} · Capable: {1}"
+#~ msgstr "Fast: {0} · Capable: {1}"
 
 #: src/features/homepage/footer.tsx
 msgid "Features"
@@ -10511,7 +10523,6 @@ msgstr "Issues and Job match work without it."
 msgid "It can't delete anything."
 msgstr "It can't delete anything."
 
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/test-error.ts
 msgid "It didn't answer. Check the key, the model and the base URL."
 msgstr "It didn't answer. Check the key, the model and the base URL."
@@ -10589,8 +10600,8 @@ msgid "Its own details"
 msgstr "Its own details"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Its saved key is deleted. Conversations that used it need another connection before you can continue them."
-msgstr "Its saved key is deleted. Conversations that used it need another connection before you can continue them."
+#~ msgid "Its saved key is deleted. Conversations that used it need another connection before you can continue them."
+#~ msgstr "Its saved key is deleted. Conversations that used it need another connection before you can continue them."
 
 #: src/features/trash/trash-page.tsx
 msgid "Its timeline, notes and contacts go with it. Linked documents are kept. Keeping it leaves it in Trash for {kept}."
@@ -10736,7 +10747,6 @@ msgstr "Keep account"
 msgid "Keep answer"
 msgstr "Keep answer"
 
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/web-access.tsx
 msgid "Keep connection"
 msgstr "Keep connection"
@@ -10883,8 +10893,8 @@ msgstr "Key ends in {0} · saved, encrypted"
 #. placeholder {0}: keyEnding(provider.apiKeyPreview).replace("…", "")
 #. placeholder {1}: testedWhen(testedAt)
 #: src/features/settings/ai/providers.tsx
-msgid "key ends in {0} · tested {1}"
-msgstr "key ends in {0} · tested {1}"
+#~ msgid "key ends in {0} · tested {1}"
+#~ msgstr "key ends in {0} · tested {1}"
 
 #: src/features/settings/ai/api-keys.tsx
 msgid "Key revoked. Apps using it stop working now."
@@ -11088,8 +11098,8 @@ msgstr "last used {0}"
 
 #. placeholder {0}: shortDate(provider.lastUsedAt)
 #: src/features/settings/ai/providers.tsx
-msgid "last worked {0}"
-msgstr "last worked {0}"
+#~ msgid "last worked {0}"
+#~ msgstr "last worked {0}"
 
 #: src/features/assistant/conversation.tsx
 #: src/features/career/coach-chat.tsx
@@ -11618,7 +11628,6 @@ msgid "Loading connection…"
 msgstr "Loading connection…"
 
 #: src/features/settings/ai/connected-apps.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Loading connections…"
 msgstr "Loading connections…"
 
@@ -11856,8 +11865,8 @@ msgid "Make any of them yours."
 msgstr "Make any of them yours."
 
 #: src/features/settings/ai/providers.tsx
-msgid "Make default"
-msgstr "Make default"
+#~ msgid "Make default"
+#~ msgstr "Make default"
 
 #: src/features/assistant/assistant-panel.tsx
 msgid "Make it more specific"
@@ -11935,8 +11944,8 @@ msgid "Managed by server"
 msgstr "Managed by server"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Managed by your server"
-msgstr "Managed by your server"
+#~ msgid "Managed by your server"
+#~ msgstr "Managed by your server"
 
 #: src/features/ats-checker/messages.ts
 msgid "Many bullets start with the same phrase."
@@ -12235,9 +12244,7 @@ msgid "More download formats"
 msgstr "More download formats"
 
 #. placeholder {0}: item.name
-#. placeholder {0}: provider.label
 #: src/features/archive/archive-page.tsx
-#: src/features/settings/ai/providers.tsx
 #: src/features/trash/trash-page.tsx
 msgid "More for {0}"
 msgstr "More for {0}"
@@ -12619,7 +12626,6 @@ msgid "Needs AI"
 msgstr "Needs AI"
 
 #: src/features/assistant/chat-chrome.tsx
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/web-access.tsx
 msgid "Needs attention"
 msgstr "Needs attention"
@@ -12858,6 +12864,10 @@ msgstr "Next time, I’d agree how to measure success before the first prototype
 #: src/routes/builder/letter/-components/write-panel.tsx
 msgid "Next version"
 msgstr "Next version"
+
+#: src/features/career/workspace/practise.tsx
+msgid "Nimi uses your selected model for voice practice. Your account saves the transcript. The recording stays on this device unless you send it for transcription."
+msgstr "Nimi uses your selected model for voice practice. Your account saves the transcript. The recording stays on this device unless you send it for transcription."
 
 #: src/features/settings/profile.tsx
 msgid "No"
@@ -13731,7 +13741,6 @@ msgid "Odia"
 msgstr "Odia"
 
 #: src/features/settings/account/security.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Off"
 msgstr "Off"
 
@@ -13968,8 +13977,8 @@ msgid "One-line headers"
 msgstr "One-line headers"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Only a connection that passes its test can be turned on."
-msgstr "Only a connection that passes its test can be turned on."
+#~ msgid "Only a connection that passes its test can be turned on."
+#~ msgstr "Only a connection that passes its test can be turned on."
 
 #: src/features/auth/pages/consent.tsx
 msgid "Only allow applications you trust. This one will be able to:"
@@ -14157,6 +14166,10 @@ msgstr "Open letter"
 msgid "Open Library"
 msgstr "Open Library"
 
+#: src/features/settings/ai/providers.tsx
+msgid "Open model settings"
+msgstr "Open model settings"
+
 #: src/features/assistant/assistant-panel.tsx
 msgid "Open original"
 msgstr "Open original"
@@ -14226,8 +14239,8 @@ msgid "Open web page"
 msgstr "Open web page"
 
 #: src/features/settings/ai/providers.tsx
-msgid "OpenAI, Anthropic, Gemini, Ollama and more"
-msgstr "OpenAI, Anthropic, Gemini, Ollama and more"
+#~ msgid "OpenAI, Anthropic, Gemini, Ollama and more"
+#~ msgstr "OpenAI, Anthropic, Gemini, Ollama and more"
 
 #: src/features/resume/share/feedback-links.tsx
 msgid "Opened"
@@ -14803,6 +14816,10 @@ msgstr "Per year"
 #: src/libs/locale.ts
 msgid "Persian"
 msgstr "Persian"
+
+#: src/features/resume/share/instance-copy.tsx
+msgid "Personal API key for this instance"
+msgstr "Personal API key for this instance"
 
 #: src/features/resume/editor/check/parser-view.tsx
 #: src/features/resume/editor/write/basics-card.tsx
@@ -15470,7 +15487,6 @@ msgstr "Provided by your server: {connectedProvider}. Ask your administrator abo
 
 #: src/features/ai/set-up-ai.tsx
 #: src/features/settings/ai/provider-fields.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Provider"
 msgstr "Provider"
 
@@ -15510,6 +15526,10 @@ msgstr "Publish"
 #: src/features/resume/share/share-panel.tsx
 msgid "Publish it to share a link that opens on any screen. Only you can see it until then."
 msgstr "Publish it to share a link that opens on any screen. Only you can see it until then."
+
+#: src/features/resume/share/instance-copy.tsx
+msgid "Publish on your instance"
+msgstr "Publish on your instance"
 
 #: src/features/resume/share/share-panel.tsx
 msgid "Publish the web page first."
@@ -15684,6 +15704,10 @@ msgstr "Re: Senior Product Designer"
 #: src/routes/dashboard/settings/route.tsx
 msgid "Reactive Resume {__APP_VERSION__} · MIT"
 msgstr "Reactive Resume {__APP_VERSION__} · MIT"
+
+#: src/features/resume/share/instance-copy.tsx
+msgid "Reactive Resume instance (HTTPS)"
+msgstr "Reactive Resume instance (HTTPS)"
 
 #: src/features/homepage/sections.tsx
 msgid "Reactive Resume is open source under the MIT License. Amruth Pillai and a community of contributors keep it running, and donations pay for hosting and development. There’s no paid tier."
@@ -16967,6 +16991,10 @@ msgstr "Review · compared with your Knowledge and your notes"
 msgid "Review again"
 msgstr "Review again"
 
+#: src/features/resume/share/instance-copy.tsx
+msgid "Review and publish on my instance"
+msgstr "Review and publish on my instance"
+
 #: src/features/career/workspace/answer-library.tsx
 msgid "Review and use"
 msgstr "Review and use"
@@ -17302,7 +17330,6 @@ msgid "Save and link this resume"
 msgstr "Save and link this resume"
 
 #: src/features/ai/set-up-ai.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Save and test"
 msgstr "Save and test"
 
@@ -18092,6 +18119,14 @@ msgstr "Send a message first, then attach files."
 #: src/features/auth/pages/forgot-password.tsx
 msgid "Send a new link"
 msgstr "Send a new link"
+
+#: src/features/resume/share/instance-copy.tsx
+msgid "Send a private copy"
+msgstr "Send a private copy"
+
+#: src/features/resume/share/instance-copy.tsx
+msgid "Send a private copy of this resume, including hidden sections and contact details. Review the copy, photos, password and download settings on your instance before turning on its public link."
+msgstr "Send a private copy of this resume, including hidden sections and contact details. Review the copy, photos, password and download settings on your instance before turning on its public link."
 
 #: src/features/auth/pages/forgot-password.tsx
 msgid "Send again"
@@ -19802,21 +19837,19 @@ msgstr "Terms"
 msgid "Terms the pasted posting stresses, looked for in your file's text."
 msgstr "Terms the pasted posting stresses, looked for in your file's text."
 
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/web-access.tsx
 msgid "Test"
 msgstr "Test"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Test again"
-msgstr "Test again"
+#~ msgid "Test again"
+#~ msgstr "Test again"
 
 #: src/features/settings/ai/web-access.tsx
 msgid "Testing search and reading with {connectedProvider}…"
 msgstr "Testing search and reading with {connectedProvider}…"
 
 #: src/features/ai/set-up-ai.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Testing the connection…"
 msgstr "Testing the connection…"
 
@@ -19829,8 +19862,8 @@ msgid "Testing your server's search…"
 msgstr "Testing your server's search…"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Testing…"
-msgstr "Testing…"
+#~ msgid "Testing…"
+#~ msgstr "Testing…"
 
 #: src/features/documents/import/import-page.tsx
 msgid "text"
@@ -19926,7 +19959,6 @@ msgid "That code doesn't match. Check it and try again."
 msgstr "That code doesn't match. Check it and try again."
 
 #: src/features/ai/set-up-ai.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "That connection isn't valid. Check the base URL."
 msgstr "That connection isn't valid. Check the base URL."
 
@@ -20160,8 +20192,8 @@ msgid "The complete PDF file."
 msgstr "The complete PDF file."
 
 #: src/features/settings/ai/providers.tsx
-msgid "The connection works. Turn it on to use it."
-msgstr "The connection works. Turn it on to use it."
+#~ msgid "The connection works. Turn it on to use it."
+#~ msgstr "The connection works. Turn it on to use it."
 
 #: src/features/resume/editor/check/job-match.tsx
 msgid "The copy gets the job's posting and keeps this resume as it is for other jobs."
@@ -20229,8 +20261,8 @@ msgid "The greeting follows the recipient's name. Clear either one to leave it o
 msgstr "The greeting follows the recipient's name. Clear either one to leave it out; clearing the sign-off also removes your name under it."
 
 #: src/features/settings/ai/providers.tsx
-msgid "The key is encrypted on the server and never shown again. Saving tests the connection."
-msgstr "The key is encrypted on the server and never shown again. Saving tests the connection."
+#~ msgid "The key is encrypted on the server and never shown again. Saving tests the connection."
+#~ msgstr "The key is encrypted on the server and never shown again. Saving tests the connection."
 
 #: src/features/settings/ai/test-error.ts
 msgid "The key was rejected. Check the key and test again."
@@ -20547,8 +20579,8 @@ msgid "The steps your applications move through. Each one counts as a standard s
 msgstr "The steps your applications move through. Each one counts as a standard step, so reminders and Insights keep working."
 
 #: src/features/settings/ai/providers.tsx
-msgid "The test didn't run. Try again."
-msgstr "The test didn't run. Try again."
+#~ msgid "The test didn't run. Try again."
+#~ msgstr "The test didn't run. Try again."
 
 #: src/features/ats-checker/checker.tsx
 msgid "The text"
@@ -21289,8 +21321,8 @@ msgid "Today, {short}"
 msgstr "Today, {short}"
 
 #: src/features/settings/ai/providers.tsx
-msgid "today, {time}"
-msgstr "today, {time}"
+#~ msgid "today, {time}"
+#~ msgstr "today, {time}"
 
 #: src/features/career/career-page.tsx
 #: src/features/career/coach.tsx
@@ -21518,7 +21550,6 @@ msgstr "Turkish"
 #: src/dialogs/auth/disable-two-factor.tsx
 #: src/features/resume/share/feedback-links.tsx
 #: src/features/settings/account/security.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Turn off"
 msgstr "Turn off"
 
@@ -21547,8 +21578,8 @@ msgid "Turn off two-step verification?"
 msgstr "Turn off two-step verification?"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Turn on"
-msgstr "Turn on"
+#~ msgid "Turn on"
+#~ msgstr "Turn on"
 
 #: src/dialogs/auth/enable-two-factor.tsx
 msgid "Turn on two-step verification"
@@ -21576,8 +21607,8 @@ msgstr "Turned off"
 
 #. placeholder {0}: provider.label
 #: src/features/settings/ai/providers.tsx
-msgid "Turned off “{0}”. Its key is kept."
-msgstr "Turned off “{0}”. Its key is kept."
+#~ msgid "Turned off “{0}”. Its key is kept."
+#~ msgstr "Turned off “{0}”. Its key is kept."
 
 #. placeholder {0}: i18n.date(link.revokedAt, { day: "numeric", month: "short" })
 #: src/features/resume/share/feedback-links.tsx
@@ -21756,7 +21787,6 @@ msgstr "Understated"
 #: src/features/resume/editor/proposals/proposals.ts
 #: src/features/resume/editor/write/picture-settings.tsx
 #: src/features/settings/ai/api-keys.tsx
-#: src/features/settings/ai/providers.tsx
 #: src/routes/builder/$resumeId/-components/document-menu.tsx
 #: src/routes/builder/$resumeId/-components/editor-bar.tsx
 #: src/routes/builder/$resumeId/-components/use-editor-hotkeys.ts
@@ -22130,8 +22160,8 @@ msgid "Use these roles"
 msgstr "Use these roles"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Use this connection"
-msgstr "Use this connection"
+#~ msgid "Use this connection"
+#~ msgstr "Use this connection"
 
 #: src/libs/orpc/ai-consent.ts
 msgid "Use this destination"
@@ -22187,8 +22217,8 @@ msgid "Used for headings, icons and the header band."
 msgstr "Used for headings, icons and the header band."
 
 #: src/features/settings/ai/providers.tsx
-msgid "Used for writing help, tailoring and the coach. Keys stay encrypted; your provider may charge for requests."
-msgstr "Used for writing help, tailoring and the coach. Keys stay encrypted; your provider may charge for requests."
+#~ msgid "Used for writing help, tailoring and the coach. Keys stay encrypted; your provider may charge for requests."
+#~ msgstr "Used for writing help, tailoring and the coach. Keys stay encrypted; your provider may charge for requests."
 
 #: src/features/career/knowledge/facts.tsx
 #: src/features/homepage/remember.tsx

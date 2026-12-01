@@ -4,6 +4,7 @@ import { t } from "@lingui/core/macro";
 import { ORPCError } from "@orpc/client";
 import { Alert } from "react-native";
 import { aiConfiguredModels, aiModelForTask, aiTaskForOperation } from "@reactive-resume/ai/task-models";
+import { isUsableAiProvider } from "@reactive-resume/ai/types";
 import { aiDestination, NO_AI_DESTINATION, supportsNativeWebSearch } from "@reactive-resume/ai/types";
 import { getAccountScope, getServer } from "@/auth/session";
 import { ensureApproved, providerConnection, recurringStatus, type RecurringApproval } from "@/data/consent";
@@ -93,7 +94,7 @@ export async function authorizeAiRequest(
 			const conversation = await api.agent.threads.get({ id: fields.threadId }, options);
 			id = conversation.thread.aiProviderId;
 		}
-		const usable = providers.filter((provider) => provider.enabled && provider.testStatus === "success");
+		const usable = providers.filter((provider) => isUsableAiProvider(provider));
 		return (
 			providers.find((entry) => entry.managed) ??
 			(id ? providers.find((entry) => entry.id === id && (connectionTest || usable.includes(entry))) : usable[0])

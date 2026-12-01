@@ -1,8 +1,9 @@
 import { expect, it } from "vite-plus/test";
+import { createNimiError } from "@nimiplatform/sdk";
 import { APICallError } from "ai";
 import { AGENT_REPLY_ERRORS } from "@reactive-resume/ai/tools/agent-tool-contracts";
 import { WebAccessError } from "../web-access/contracts";
-import { replyErrorMessage } from "./reply-errors";
+import { checkedReplyEvents, replyErrorMessage } from "./reply-errors";
 
 it.each([
 	["auth", "Web access failed (auth)."],
@@ -27,4 +28,24 @@ it("never shows a provider's error body, which can echo the request's API key", 
 		responseBody: '{"error":"sk-private-key-material"}',
 	});
 	expect(replyErrorMessage(error)).toBe(AGENT_REPLY_ERRORS.providerLimit);
+});
+
+it("delivers a typed model failure after partial output without echoing private request data", async () => {
+	const failure = createNimiError({
+		message: "private fixture",
+		code: "ai-provider-timeout",
+		reasonCode: "ai-provider-timeout",
+		source: "sdk",
+	});
+	const partial = async function* () {
+		yield "partial";
+		throw failure;
+	};
+	const stream = checkedReplyEvents(partial());
+	await expect(stream.next()).resolves.toEqual({ done: false, value: "partial" });
+	await expect(stream.next()).rejects.toMatchObject({
+		code: "BAD_GATEWAY",
+		message: expect.stringContaining("ai-provider-timeout"),
+	});
+	expect(replyErrorMessage(failure)).not.toContain("private fixture");
 });

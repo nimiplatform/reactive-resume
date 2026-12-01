@@ -11,5 +11,5 @@ export default mergeConfig(
 		dirname: fileURLToPath(new URL(".", import.meta.url)),
 		plugins: [tailwindcss(), lingui({ macroTransform: true })],
 	}),
-	{ test: { setupFiles: ["./vitest.setup.ts"] } },
+	{ define: { __NIMI_RESUME__: "false" }, test: { setupFiles: ["./vitest.setup.ts"] } },
 );

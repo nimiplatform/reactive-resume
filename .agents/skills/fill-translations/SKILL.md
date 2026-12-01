@@ -47,7 +47,7 @@ The parent tracks completion against the inventory, reviews returned diffs/count
 After every web worker finishes, seed once from the parent:
 
 ```sh
-pnpm --filter mobile exec node scripts/seed-locales.mjs
+node apps/mobile/scripts/seed-locales.mjs
 pnpm --filter mobile exec lingui check missing --mode catalog --verbose
 ```
 

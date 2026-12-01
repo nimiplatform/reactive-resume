@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react";
 import { Trans } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouteContext } from "@tanstack/react-router";
+import { isUsableAiProvider } from "@reactive-resume/ai/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@reactive-resume/ui/components/avatar";
 import { Button } from "@reactive-resume/ui/components/button";
 import { Icon } from "@reactive-resume/ui/components/icon";
@@ -33,7 +34,7 @@ export function SettingsRoot() {
 	const { data: applications } = useQuery(trashedApplicationsQueryOptions());
 	const trashCount = (counts?.trash ?? 0) + (applications?.total ?? 0);
 	const { data: providers } = useQuery(orpc.aiProviders.list.queryOptions());
-	const provider = providers?.find((entry) => entry.enabled && entry.testStatus === "success");
+	const provider = providers?.find((entry) => isUsableAiProvider(entry));
 
 	return (
 		<div className="grid gap-5">

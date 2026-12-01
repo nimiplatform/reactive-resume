@@ -4,6 +4,7 @@ import { ORPCError } from "@orpc/client";
 import { and, eq } from "drizzle-orm";
 import { aiProvider } from "@reactive-resume/db/schema";
 import { env } from "@reactive-resume/env/server";
+import { resumeRuntime } from "../ai/runtime";
 
 export const serverProviderId = (userId: string) => `server-ai:${userId}`;
 
@@ -29,8 +30,7 @@ export function recipientVersion(row: typeof aiProvider.$inferSelect, credential
 /** Recheck availability of a captured recipient without resolving replacement credentials or settings. */
 export async function assertProviderAvailable(input: { id: string; userId: string }, reader: DbOrTx, testing = false) {
 	if (input.id === serverProviderId(input.userId)) {
-		if (!env.AI_PROVIDER || !env.AI_MODEL)
-			throw new ORPCError("BAD_REQUEST", { message: "AI is no longer configured on this server." });
+		resumeRuntime();
 		return;
 	}
 	const [provider] = await reader

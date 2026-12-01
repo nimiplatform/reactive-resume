@@ -4,6 +4,7 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
+import { isUsableAiProvider } from "@reactive-resume/ai/types";
 import { followUpInstant, isDateOnlyFollowUp } from "@reactive-resume/schema/applications/follow-up";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@reactive-resume/ui/components/accordion";
 import { Button } from "@reactive-resume/ui/components/button";
@@ -260,7 +261,7 @@ export function ApplicationFormSheet({ open, onOpenChange, application: requeste
 
 	// Same gate as the rest of the AI surfaces: at least one enabled provider that tested green.
 	const { data: providers } = useQuery(orpc.aiProviders.list.queryOptions());
-	const aiEnabled = providers?.some((provider) => provider.enabled && provider.testStatus === "success") ?? false;
+	const aiEnabled = providers?.some((provider) => isUsableAiProvider(provider)) ?? false;
 
 	const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
 		setForm((prev) => ({ ...prev, [key]: value }));

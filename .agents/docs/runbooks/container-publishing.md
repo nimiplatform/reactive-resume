@@ -1,12 +1,14 @@
 # Container publishing
 
+This runbook describes upstream publishing. The Nimi fork keeps the build tools and uses its own release workflows.
+
 The repository is `reactive-resume/reactive-resume`. Docker Hub remains
 `docker.io/amruthpillai/reactive-resume`; GHCR follows the repository as
 `ghcr.io/reactive-resume/reactive-resume`. Do not derive Docker Hub's image name from `github.repository`.
 
 ## Builds and release safety
 
-`.github/workflows/docker-publish.yml` builds AMD64 and ARM64 on matching native runners.
+[upstream docker-publish.yml](https://github.com/reactive-resume/reactive-resume/blob/a7a59fe56dc7131a076f0ef58276955347198fc2/.github/workflows/docker-publish.yml) builds AMD64 and ARM64 on matching native runners.
 Workflows that check `USE_BLACKSMITH` (CI, autofix, Docker publishing, issue maintenance) run on GitHub-hosted runners
 (`ubuntu-latest`, `ubuntu-24.04-arm`) by default, so forks work without setup. `mobile-release.yml` always
 runs on Blacksmith Linux and macOS runners. Setting `USE_BLACKSMITH=true` switches

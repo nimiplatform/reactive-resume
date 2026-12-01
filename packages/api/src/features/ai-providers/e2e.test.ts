@@ -121,126 +121,36 @@ function seedProvider(overrides: Record<string, unknown> = {}) {
 	];
 }
 
-function stubProvider(status: number, body: unknown) {
-	vi.stubGlobal(
-		"fetch",
-		vi.fn(
-			() =>
-				new Response(typeof body === "string" ? body : JSON.stringify(body), {
-					status,
-					headers: { "Content-Type": "application/json" },
-				}),
-		),
-	);
-}
-
-afterEach(() => {
-	vi.unstubAllGlobals();
-});
-
-describe("POST /ai-providers/{id}/test — end to end", () => {
+describe("legacy provider endpoints in the Nimi edition", () => {
 	beforeEach(() => {
 		seedProvider();
-	});
-
-	it("resolves — not rejects — when the provider rejects the key, and explains why", async () => {
-		stubProvider(401, { error: { message: "Incorrect API key provided." } });
-
-		// Before this change the procedure threw BAD_GATEWAY, so this call would reject.
-		const response = await client.test({ id: "provider-1" });
-
-		expect(response.testStatus).toBe("failure");
-		expect(response.testError).toBe("OpenAI rejected the API key. Check the key and test again.");
-		expect(response.enabled).toBe(false);
-		expect(dbState.rows[0]?.testError).toBe("OpenAI rejected the API key. Check the key and test again.");
-		expect(dbState.requests).toEqual([
-			expect.objectContaining({
-				userId: "user-1",
-				providerId: "provider-1",
-				action: "provider-test",
-				provider: "openai",
-				model: "gpt-4.1",
-			}),
-		]);
-	});
-
-	it("never leaks the decrypted API key into the persisted error", async () => {
-		stubProvider(400, { error: { message: "Bad request for key sk-live-demo-key-1234" } });
-
-		const response = await client.test({ id: "provider-1" });
-
-		expect(response.testError).not.toContain("sk-live-demo-key-1234");
-		expect(response.testError).toContain("***");
-	});
-
-	it("tests every configured task model before the connection becomes ready", async () => {
-		seedProvider({ fastModel: "gpt-4.1-mini", capableModel: "gpt-4.1" });
-		const testedModels: string[] = [];
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(async (_url: string, init?: RequestInit) => {
-				const body = JSON.parse(String(init?.body ?? "{}")) as { model?: string };
-				if (body.model) testedModels.push(body.model);
-				return new Response(
-					JSON.stringify({
-						id: "chatcmpl-test",
-						object: "chat.completion",
-						created: 0,
-						model: body.model,
-						choices: [{ index: 0, message: { role: "assistant", content: "1" }, finish_reason: "stop" }],
-					}),
-					{ status: 200, headers: { "Content-Type": "application/json" } },
-				);
+			vi.fn(() => {
+				throw new Error("Unexpected network request");
 			}),
 		);
-
-		const response = await client.test({ id: "provider-1" });
-
-		expect(testedModels).toEqual(["gpt-4.1", "gpt-4.1-mini"]);
-		expect(dbState.requests.map((request) => request.model)).toEqual(testedModels);
-		expect(response.testStatus).toBe("success");
-		expect(response.enabled).toBe(true);
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
 	});
 
-	it("keeps the connection off when a configured task model is unsupported", async () => {
-		seedProvider({ fastModel: "not-a-real-model" });
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(async (_url: string, init?: RequestInit) => {
-				const body = JSON.parse(String(init?.body ?? "{}")) as { model?: string };
-				if (body.model === "not-a-real-model")
-					return new Response(JSON.stringify({ error: { message: "The model does not exist." } }), {
-						status: 404,
-						headers: { "Content-Type": "application/json" },
-					});
-				return new Response(
-					JSON.stringify({
-						id: "chatcmpl-test",
-						object: "chat.completion",
-						created: 0,
-						model: body.model,
-						choices: [{ index: 0, message: { role: "assistant", content: "1" }, finish_reason: "stop" }],
-					}),
-					{ status: 200, headers: { "Content-Type": "application/json" } },
-				);
-			}),
-		);
-
-		const response = await client.test({ id: "provider-1" });
-
-		expect(response.testStatus).toBe("failure");
-		expect(response.enabled).toBe(false);
-		expect(response.testError).toContain('"not-a-real-model"');
-	});
-
-	it("still rejects with BAD_REQUEST when the base URL is not permitted", async () => {
-		// A blocked address must remain a configuration error, not a provider failure.
-		seedProvider({ baseUrl: "ftp://api.openai.test/v1" });
-		stubProvider(200, {});
-
-		await expect(client.test({ id: "provider-1" })).rejects.toMatchObject({
-			code: "BAD_REQUEST",
-			message: "That provider setup isn't valid. Check the base URL and try again.",
-		});
-	});
+	it.each(["create", "update", "test", "setDefault", "delete"] as const)(
+		"rejects %s without sending a key or changing the saved data",
+		async (operation) => {
+			const before = structuredClone(dbState.rows);
+			const input = {
+				id: "provider-1",
+				label: "Legacy",
+				provider: "openai" as const,
+				model: "old-model",
+				apiKey: "synthetic-secret",
+				baseURL: "https://example.test/v1",
+			};
+			await expect(client[operation](input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+			expect(dbState.rows).toEqual(before);
+			expect(dbState.requests).toHaveLength(0);
+			expect(fetch).not.toHaveBeenCalled();
+		},
+	);
 });

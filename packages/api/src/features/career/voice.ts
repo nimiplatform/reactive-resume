@@ -1,23 +1,21 @@
 import type { AiUsage } from "../ai/usage";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createGroq } from "@ai-sdk/groq";
-import { createMistral } from "@ai-sdk/mistral";
-import { createOpenAI } from "@ai-sdk/openai";
-import { createXai } from "@ai-sdk/xai";
+import {
+	observeRuntimeSpeechSynthesize,
+	observeRuntimeSpeechTranscribe,
+} from "@nimiplatform/kit/features/generation/runtime";
+import { isNimiError } from "@nimiplatform/sdk";
+import { createNimiLocalAppRuntimeScenarioJobClient } from "@nimiplatform/sdk/app";
 import { ORPCError } from "@orpc/client";
-import { createGateway, generateSpeech, transcribe } from "ai";
 import { and, eq, isNull, desc } from "drizzle-orm";
 import { createSelectSchema } from "drizzle-zod";
-import { match } from "ts-pattern";
 import z from "zod";
-import { AI_VOICE_MODELS } from "@reactive-resume/ai/types";
 import { db } from "@reactive-resume/db/client";
 import { careerTranscript } from "@reactive-resume/db/schema";
 import { protectedProcedure } from "../../context";
 import { aiVoiceRateLimit } from "../../middleware/rate-limit";
 import { aiProvidersService } from "../ai-providers/service";
-import { resolveAiBaseUrl } from "../ai/url-policy";
-import { createAiUsage, aiUsageTransport } from "../ai/usage";
+import { resumeRuntime } from "../ai/runtime";
+import { createAiUsage, recordInferenceAttempt } from "../ai/usage";
 import { assertApplicationVersion } from "../applications/service";
 import { requireCareerApplication } from "./service";
 
@@ -32,7 +30,7 @@ async function voiceConnection(
 	check?: AiUsage["check"],
 ) {
 	const provider = await aiProvidersService.getRunnableById({ userId, id, voice: { kind, model } });
-	if (provider.id !== id || !AI_VOICE_MODELS[provider.provider]?.[kind].includes(model))
+	if (provider.id !== id || !provider.voiceModels[kind].includes(model))
 		throw new ORPCError("BAD_REQUEST", {
 			message:
 				kind === "transcription"
@@ -40,38 +38,8 @@ async function voiceConnection(
 					: "Choose a connection that can read text aloud.",
 		});
 	const usage = createAiUsage(userId, kind, provider, check);
-	return {
-		usage,
-		provider: provider.provider,
-		captured: provider,
-		settings: {
-			apiKey: provider.apiKey,
-			baseURL: resolveAiBaseUrl(provider),
-			...aiUsageTransport(usage, provider.provider, model),
-		},
-	};
+	return { usage, captured: provider };
 }
-
-type VoiceConnection = Awaited<ReturnType<typeof voiceConnection>>;
-
-const transcriptionModel = ({ provider, settings }: VoiceConnection, model: string) =>
-	match(provider)
-		.with("openai", () => createOpenAI(settings).transcription(model))
-		.with("gemini", () => createGoogleGenerativeAI(settings).transcription(model))
-		.with("mistral", () => createMistral(settings).transcription(model))
-		.with("xai", () => createXai(settings).transcription(model))
-		.with("groq", () => createGroq(settings).transcription(model))
-		.with("vercel-ai-gateway", () => createGateway(settings).transcription(model))
-		.otherwise(() => null);
-
-const speechModel = ({ provider, settings }: VoiceConnection, model: string) =>
-	match(provider)
-		.with("openai", () => createOpenAI(settings).speech(model))
-		.with("gemini", () => createGoogleGenerativeAI(settings).speech(model))
-		.with("mistral", () => createMistral(settings).speech(model))
-		.with("xai", () => createXai(settings).speech())
-		.with("vercel-ai-gateway", () => createGateway(settings).speech(model))
-		.otherwise(() => null);
 
 export const careerVoiceRouter = {
 	transcripts: protectedProcedure
@@ -137,8 +105,6 @@ export const careerVoiceRouter = {
 					if (application) await assertApplicationVersion(tx, context.user.id, application);
 				},
 			);
-			const model = transcriptionModel(connection, input.model);
-			if (!model) throw new ORPCError("BAD_REQUEST", { message: "Choose a connection that can transcribe speech." });
 			const audio = new Uint8Array(await input.audio.arrayBuffer());
 			await aiProvidersService.authorize({ userId: context.user.id, id: connection.captured.id }, async (tx) => {
 				if (application) await assertApplicationVersion(tx, context.user.id, application);
@@ -146,14 +112,30 @@ export const careerVoiceRouter = {
 			signal?.throwIfAborted();
 			try {
 				// Raw audio exists only for this request; no storage object or operational log contains it.
-				const result = await transcribe({
-					model,
-					audio,
-					maxRetries: 0,
-					abortSignal: AbortSignal.any([AbortSignal.timeout(60_000), ...(signal ? [signal] : [])]),
-					telemetry: { recordInputs: false, recordOutputs: false },
+				const scope = resumeRuntime();
+				const lifetime = AbortSignal.any([scope.signal, AbortSignal.timeout(60_000), ...(signal ? [signal] : [])]);
+				await recordInferenceAttempt(connection.usage, "nimi", input.model, lifetime);
+				const submitted = await scope.ai.scenarioJobs.submit(
+					{
+						type: "speech-transcribe",
+						audioSource: { type: "bytes", bytes: audio },
+						mimeType: input.audio.type,
+						language: "",
+						prompt: "",
+						responseFormat: "",
+					},
+					{ configRef: connection.captured.configRef },
+				);
+				const result = await observeRuntimeSpeechTranscribe({
+					runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.ai) },
+					jobId: submitted.job.jobId,
+					signal: lifetime,
+					cancelSignal: lifetime,
+					abortReason: "Interview practice ended",
 				});
-				const text = result.text.slice(0, 40_000);
+				if (!result.ok) throw result.error;
+				lifetime.throwIfAborted();
+				const text = result.output.text.slice(0, 40_000);
 				const [row] = await db
 					.insert(careerTranscript)
 					.values({
@@ -227,24 +209,45 @@ export const careerVoiceRouter = {
 		.output(z.object({ audio: z.string(), mediaType: z.string() }))
 		.handler(async ({ context, input, signal }) => {
 			const connection = await voiceConnection(context.user.id, input.providerId, "speech", input.model);
-			const model = speechModel(connection, input.model);
-			if (!model) throw new ORPCError("BAD_REQUEST", { message: "Choose a connection that can read text aloud." });
 			await aiProvidersService.authorize({ userId: context.user.id, id: connection.captured.id });
 			signal?.throwIfAborted();
 			try {
-				const result = await generateSpeech({
-					model,
-					text: input.text,
-					// OpenAI's speech models need a voice; the others have a default one.
-					...(connection.provider === "openai" || input.model.startsWith("openai/") ? { voice: "alloy" } : {}),
-					maxRetries: 0,
-					abortSignal: AbortSignal.any([AbortSignal.timeout(30_000), ...(signal ? [signal] : [])]),
-					telemetry: { recordInputs: false, recordOutputs: false },
+				const scope = resumeRuntime();
+				const lifetime = AbortSignal.any([scope.signal, AbortSignal.timeout(30_000), ...(signal ? [signal] : [])]);
+				await recordInferenceAttempt(connection.usage, "nimi", input.model, lifetime);
+				const submitted = await scope.ai.scenarioJobs.submit(
+					{
+						type: "speech-synthesize",
+						text: input.text,
+						language: "",
+						audioFormat: "",
+						emotion: "",
+						voiceRef: null,
+						timingMode: "none",
+						voiceRenderHints: null,
+					},
+					{ configRef: connection.captured.configRef },
+				);
+				const result = await observeRuntimeSpeechSynthesize({
+					runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.ai) },
+					jobId: submitted.job.jobId,
+					signal: lifetime,
+					cancelSignal: lifetime,
+					abortReason: "Interview practice ended",
 				});
-				return { audio: result.audio.base64, mediaType: result.audio.mediaType };
-			} catch {
+				if (!result.ok) throw result.error;
+				const artifact = result.output.artifacts.find((item) => item.mimeType.startsWith("audio/"));
+				if (!artifact?.artifactId)
+					throw new ORPCError("BAD_GATEWAY", { message: "Nimi returned no playable audio for this question." });
+				const audio = await scope.ai.artifacts.read(artifact.artifactId);
+				lifetime.throwIfAborted();
+				return { audio: Buffer.from(audio.bytes).toString("base64"), mediaType: audio.mimeType };
+			} catch (cause) {
+				if (cause instanceof ORPCError) throw cause;
 				throw new ORPCError("BAD_GATEWAY", {
-					message: "Spoken audio is unavailable. Continue with the text question.",
+					message: isNimiError(cause)
+						? `Nimi could not read this question aloud (${cause.reasonCode}).`
+						: "Spoken audio is unavailable. Continue with the text question.",
 				});
 			}
 		}),

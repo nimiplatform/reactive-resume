@@ -1,0 +1,143 @@
+manifest_role: submitted-input
+profile: standalone
+app_id: io.github.nimiplatform.reactive-resume
+public_slug: reactive-resume
+display_name: Reactive Resume
+version: 6.1.2
+app_access:
+  - runtime.consume
+  - integration.consume
+  - integration.provide
+capability_contract_refs:
+  - text.generate
+  - audio.transcribe
+  - audio.synthesize
+required_standardized_feature_refs: []
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:6093
+    host_source_directory: src-electron
+  web:
+    origin: https://reactive-resume.localhost:4493
+    redirect_uri: https://reactive-resume.localhost:4493/
+    client_id: io.github.nimiplatform.reactive-resume.web.dev
+    command: pnpm run dev:web-renderer
+    local:
+      origin: https://reactive-resume-local.localhost:4494
+      redirect_uri: https://reactive-resume-local.localhost:4494/
+      client_id: io.github.nimiplatform.reactive-resume.web.dev
+storage_policy:
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: "%APPDATA%/Reactive Resume/"
+      purpose: Resume database, uploaded files and workspace preferences on Windows
+      expected_size_band: Varies with documents, attachments and revision history
+    - path_pattern: "~/Library/Application Support/Reactive Resume/"
+      purpose: Resume database, uploaded files and workspace preferences on macOS
+      expected_size_band: Varies with documents, attachments and revision history
+safety_profile:
+  intended_audience: general
+  content_descriptors: [unmoderated-shared-content]
+  ai:
+    direct_interaction: true
+    interaction_notice: present
+    risk_features: []
+    subject_notice: not-applicable
+    outputs:
+      - modality: text
+        exposure: publishable
+        publication_control: user-confirmed
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+      - modality: audio
+        exposure: in-app-only
+        publication_control: not-applicable
+        in_product_notice: absent
+        export_visible_marking: not-applicable
+        machine_readable_marking: absent
+  data_practices:
+    publisher_direct_external_network: true
+    telemetry: []
+    third_party_account: required
+    user_content_sharing: public
+    commercial_features: []
+    sensitive_data_categories: [contacts, financial]
+  high_impact_decision_uses: []
+metadata:
+  summary: Build a resume, tailor a cover letter, prepare for interviews and share a reviewed application.
+  icon: apps/web/public/pwa-512x512.png
+  release_notes: README.md
+  author: Amruth Pillai and the Reactive Resume contributors
+  homepage_url: https://github.com/nimiplatform/reactive-resume
+  support_url: https://github.com/nimiplatform/reactive-resume/issues
+  storefront:
+    schema_version: 2
+    default_locale: en
+    primary_genre: creative-studio
+    secondary_genres: []
+    tag_ids: [text, editing, local-first]
+    brand: { accent_color: "#28683E", surface_tone: light }
+    locales:
+      en:
+        display_name: Reactive Resume
+        tagline: Write a resume and review every suggested change.
+        summary: Build a resume in the page editor, organize application materials and ask your chosen Nimi model to suggest edits grounded in your experience.
+        highlights:
+          - id: editor
+            title: Edit alongside the page
+            description: Rearrange sections and see how the resume fits before exporting.
+            showcase_id: editor
+          - id: review
+            title: Keep control of the wording
+            description: Inspect the original and proposed text before applying an assistant suggestion.
+            showcase_id: assistant
+      zh:
+        display_name: Reactive Resume
+        tagline: 一边排版简历，一边审阅每条修改建议。
+        summary: 在页面编辑器里整理经历和求职材料，使用选定的 Nimi 模型，根据简历已有内容起草修改建议。
+        introduction_file: NIMI_APP.zh.md
+        highlights:
+          - id: editor
+            title: 对照页面编辑
+            description: 调整栏目和顺序，导出前先看实际分页。
+            showcase_id: editor
+          - id: review
+            title: 决定每一处措辞
+            description: 对照原文与建议文本，审阅后再决定是否采用。
+            showcase_id: assistant
+    media:
+      capsule_wide:
+        default: assets/storefront/capsule.webp
+        alt:
+          { en: Reactive Resume beside a fictional game developer resume, zh: Reactive Resume 标识与虚构游戏开发者简历 }
+      hero_banner:
+        default: assets/storefront/hero.webp
+        focal_point: { x: 0.65, y: 0.5 }
+        alt: { en: The resume editor with its section outline and document preview, zh: 简历编辑器的栏目目录与页面预览 }
+      showcase:
+        - id: editor
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          default: assets/storefront/editor.webp
+          title: { en: A resume in progress, zh: 编辑中的简历 }
+          caption:
+            {
+              en: The desktop editor displays a saved fictional three-page resume.,
+              zh: 桌面编辑器中已保存的三页虚构简历。,
+            }
+          alt:
+            { en: A section list next to the first page of a game developer resume, zh: 游戏开发者简历第一页与栏目列表 }
+        - id: assistant
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          default: assets/storefront/assistant.webp
+          title: { en: Review a suggested summary, zh: 审阅建议摘要 }
+          caption:
+            {
+              en: The assistant used Nimi to propose a Chinese summary for the fictional resume.,
+              zh: 助手通过 Nimi 为虚构简历生成了中文摘要建议。,
+            }
+          alt: { en: A Chinese assistant suggestion alongside the original resume, zh: 中文修改提案与原始简历并排显示 }

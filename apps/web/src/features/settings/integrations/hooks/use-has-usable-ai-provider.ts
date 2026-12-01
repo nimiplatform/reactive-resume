@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { isUsableAiProvider } from "@reactive-resume/ai/types";
 import { orpc } from "@/libs/orpc/client";
 
 /**
@@ -8,9 +9,7 @@ import { orpc } from "@/libs/orpc/client";
 export function useHasUsableAiProvider() {
 	const query = useQuery(orpc.aiProviders.list.queryOptions());
 	// An unsuccessful lookup cannot establish which connection is safe to use, even with stale cached data.
-	const usableProviders = query.isSuccess
-		? query.data.filter((provider) => provider.enabled && provider.testStatus === "success")
-		: [];
+	const usableProviders = query.isSuccess ? query.data.filter((provider) => isUsableAiProvider(provider)) : [];
 
 	return {
 		providers: query.isSuccess ? query.data : [],

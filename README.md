@@ -409,3 +409,18 @@ weekly. Triaged bugs become `status: confirmed`; feature proposals become `statu
 ## License
 
 [MIT](./LICENSE) — do whatever you want with it.
+
+## Nimi development
+
+This fork is based on [Reactive Resume 6.1.2](https://github.com/reactive-resume/reactive-resume/commit/a7a59fe56dc7131a076f0ef58276955347198fc2).
+The supervised Electron app uses the original React editor, Better Auth, Node API and PostgreSQL. Its AI routes use the Nimi runtime. For publishing, a user explicitly sends a private copy to their own Reactive Resume instance and reviews it there. See [the user introduction](./NIMI_APP.md).
+
+Use pnpm 10.34.7. The upstream workspace declares Node 26 and App Tools targets Node 24.22.3 or later in the 24.x line. Use the upstream toolchain for business builds and the matching App Tools toolchain for lifecycle commands. The source checkout used for the initial scaffold pinned SDK `^0.24.0-rc.14` and Kit `^0.24.0-rc.23`. This workspace resolves SDK 0.24.0-rc.15, the Vercel adapter 0.8.0-rc.6, Kit 0.24.0-rc.23 and nimi-coding 0.7.1.
+
+This pre-release checkout needs the complete App Tools, SDK and adapter tarballs named by the overrides in `pnpm-workspace.yaml`. App Tools 0.16.0-rc.30 includes the npm author object fix from Nimi commit `c72ff3cc0f`. The SDK archive was built from `067e7a81efbae80db6568f59fdc0b0b82fc6b0fe`. Adapter 0.8.0-rc.6 includes the protected WAV and MP3 upload fix in `a9f84a9e0e`. Place the archives in `.nimi/local/packages/` before `pnpm install --frozen-lockfile`. Public release requires registry resolutions.
+
+- Start the desktop app with `pnpm exec nimi-app dev --shell electron`. Use the current registration list and its resume selector to reopen existing data. The installed Windows package needs the official Nimi Runtime service.
+- Run `pnpm exec nimi-app test` with Poppler's `pdftotext` and Git Bash on PATH on Windows. The native test entry creates a separate local PostgreSQL cluster. You can also supply a local test server through `TEST_DB_ADMIN_URL`.
+- For local Web development, supply a certificate and key for `reactive-resume.localhost` through `NIMI_WEB_TLS_CERT` and `NIMI_WEB_TLS_KEY`, then run `pnpm exec nimi-app dev --platform web`. This entry can initiate Nimi sign-in. Browser access to business accounts and documents awaits a separately verified authentication path to the PC.
+- `pnpm exec nimi-app build --target windows-x86_64` builds the native payload. `pnpm exec nimi-app pack --target windows-x86_64 --production` creates the local import package. Use a matching macOS arm64 host for the Mac target.
+- The fork uses the three App Tools release workflows. Upstream Docker and mobile release triggers are retired here. The Dockerfile, Compose files, mobile app and upstream build commands remain available.

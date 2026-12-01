@@ -12,7 +12,11 @@
 		"test": "vp test run --passWithNoTests",
 		"test:coverage": "vp test run --coverage --passWithNoTests",
 		"test:ci": "vp test run --reporter=default --reporter=github-actions --reporter=json --reporter=junit --outputFile.json=reports/vitest-results.json --outputFile.junit=reports/vitest-junit.xml --passWithNoTests",
-		"lingui:extract": "lingui extract --clean --overwrite"
+		"lingui:extract": "lingui extract --clean --overwrite",
+		"dev:nimi": "vp dev --config vite.nimi.config.ts --mode nimi-desktop --host 127.0.0.1 --port 6093 --strictPort",
+		"dev:nimi-web": "vp dev --config vite.web.config.ts",
+		"build:nimi": "pnpm --filter @reactive-resume/tooling capture:build && vp build --config vite.nimi.config.ts --mode nimi-desktop",
+		"build:nimi-web": "pnpm --filter @reactive-resume/tooling capture:build && vp build --config vite.web.config.ts --mode web-release"
 	},
 	"dependencies": {
 		"@ai-sdk/react": "^4.0.190",
@@ -89,7 +93,9 @@
 		"ts-pattern": "catalog:",
 		"usehooks-ts": "^3.1.1",
 		"zod": "catalog:",
-		"zustand": "^5.1.0"
+		"zustand": "^5.1.0",
+		"@nimiplatform/sdk": "^0.24.0-rc.14",
+		"@nimiplatform/kit": "^0.24.0-rc.23"
 	},
 	"devDependencies": {
 		"@babel/core": "^7.29.16",
@@ -111,6 +117,7 @@
 		"babel-plugin-react-compiler": "^1.0.0",
 		"tsrs": "catalog:",
 		"typescript": "catalog:",
-		"vite-plus": "catalog:"
+		"vite-plus": "catalog:",
+		"@nimiplatform/app-tools": "^0.16.0-rc.30"
 	}
 }

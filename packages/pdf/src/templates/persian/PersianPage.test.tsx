@@ -44,7 +44,9 @@ async function render(data = fixture()) {
 	const result = await act(() => renderResume(forme, { data, template: "persian" }));
 	const loading = getDocument({
 		data: result.pdf.slice(),
-		standardFontDataUrl: fileURLToPath(new URL("standard_fonts/", import.meta.resolve("pdfjs-dist/package.json"))),
+		standardFontDataUrl: fileURLToPath(
+			new URL("standard_fonts/", import.meta.resolve("pdfjs-dist/package.json")),
+		).replaceAll("\\", "/"),
 	});
 	try {
 		const document = await loading.promise;

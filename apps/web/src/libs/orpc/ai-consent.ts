@@ -3,6 +3,7 @@ import type { AiVoiceOperation } from "@reactive-resume/ai/types";
 import { t } from "@lingui/core/macro";
 import { createElement } from "react";
 import { aiConfiguredModels, aiModelForTask, aiTaskForOperation } from "@reactive-resume/ai/task-models";
+import { isUsableAiProvider } from "@reactive-resume/ai/types";
 import { aiDestination, NO_AI_DESTINATION, supportsNativeWebSearch } from "@reactive-resume/ai/types";
 import { confirmOperation } from "@/hooks/use-confirm";
 
@@ -63,7 +64,7 @@ export async function authorizeAiRequest(
 		let id: unknown = fields.aiProviderId ?? fields.providerId ?? (test ? fields.id : undefined) ?? approvedId;
 		if (chat && typeof fields.threadId === "string")
 			id = (await api.agent.threads.get({ id: fields.threadId }, options)).thread.aiProviderId;
-		const usable = providers.filter((p) => p.enabled && p.testStatus === "success");
+		const usable = providers.filter((p) => isUsableAiProvider(p));
 		return (
 			providers.find((p) => p.managed) ??
 			(id ? providers.find((p) => p.id === id && (test || usable.includes(p))) : usable[0])

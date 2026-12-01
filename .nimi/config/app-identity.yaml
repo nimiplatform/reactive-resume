@@ -1,0 +1,8 @@
+app_id: io.github.nimiplatform.reactive-resume
+display_name: Reactive Resume
+version: 6.1.2
+npm_package_name: reactive-resume
+cargo_package_name: reactive-resume-shell
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.reactive-resume
+package_author: Amruth Pillai
+identity_role: scaffold-generated-authoring-input

@@ -169,6 +169,7 @@ export default defineConfig({
 
 	define: {
 		__APP_VERSION__: appVersion,
+		__NIMI_RESUME__: "false",
 	},
 
 	// `vp build` builds the app, then the marketing pages' server entry, then prerenders the pages with it.

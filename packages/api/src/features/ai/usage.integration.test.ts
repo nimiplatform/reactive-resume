@@ -1,5 +1,4 @@
 import type { ProposeEditsOutput } from "@reactive-resume/ai/tools/agent-tool-contracts";
-import type { UIMessage } from "ai";
 import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
@@ -11,7 +10,6 @@ import { strFromU8, unzipSync, zipSync, strToU8 } from "fflate";
 import { Pool } from "pg";
 import { z } from "zod";
 import { letterDraftSystemPrompt } from "@reactive-resume/ai/prompts";
-import { aiDestination } from "@reactive-resume/ai/types";
 import { db, withDatabasePool } from "@reactive-resume/db/client";
 import * as tables from "@reactive-resume/db/schema";
 import { coverLetterTextToHtml } from "@reactive-resume/resume/cover-letter";
@@ -19,6 +17,7 @@ import { aiOperationIds } from "@reactive-resume/schema/ai-usage";
 import { sampleResumeData } from "@reactive-resume/schema/resume/sample";
 import { buildAccountZip } from "@reactive-resume/utils/account-zip";
 import { truncateCascade } from "../../test-database";
+import { testResumeRuntime } from "../../test-nimi-runtime";
 import { loadDocument } from "../agent/document";
 import { upsertAssistantUiMessage } from "../agent/messages-persistence";
 import { agentRouter } from "../agent/router";
@@ -32,10 +31,23 @@ import { coverLettersRouter } from "../cover-letters/router";
 import { assertDocumentVersion } from "../documents/ownership";
 import { documentsRouter } from "../documents/router";
 import { resumeRouter } from "../resume/router";
-import { webAccessService } from "../web-access/credentials";
 import { aiRouter } from "./router";
 import { getModel } from "./service";
 import { createAiUsage, readAiUsage, readWeeklyAiUsage } from "./usage";
+
+// The consumer still uses its real metering and business routers. This suite's
+// loopback server scripts model results at the Vercel adapter boundary.
+const modelFixture = vi.hoisted(() => ({ origin: "" }));
+vi.mock("@nimiplatform/sdk-adapter-vercel-ai", async () => {
+	const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
+	return {
+		createNimiLocalAppVercelLanguageModel: () => {
+			const url = new URL(modelFixture.origin);
+			if (url.hostname !== "127.0.0.1") throw new Error("Expected the suite's loopback model fixture.");
+			return createOpenAICompatible({ name: "fixture", baseURL: url.href }).languageModel("Fixture model");
+		},
+	};
+});
 
 vi.mock("@reactive-resume/env/server", async (original) => {
 	const actual = await original<typeof import("@reactive-resume/env/server")>();
@@ -326,7 +338,11 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			})();
 		});
 	});
-	const run = (operation: () => Promise<void>) => withDatabasePool(pool, operation);
+	let runtime: ReturnType<typeof testResumeRuntime>;
+	const run = (operation: () => Promise<void>) => {
+		runtime = testResumeRuntime();
+		return runtime.run(() => withDatabasePool(pool, operation));
+	};
 	const client = (
 		permissions: ("read" | "write" | "delete")[] = ["read", "write", "delete"],
 		reqHeaders = new Headers(),
@@ -392,9 +408,12 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			const saved = await api.applications.getById({ id });
 			expect(saved.aiMetadata).toMatchObject({
 				matchScore: { score: 73, gaps: ["Evidence not shown"], strengths: ["Fictional services"] },
-				aiUsage: { requests: 1, models: [expect.objectContaining({ providerId: connection.id, model: "main-model" })] },
+				aiUsage: {
+					requests: 1,
+					models: [expect.objectContaining({ providerId: connection.id, model: "Fixture model" })],
+				},
 			});
-			await aiProvidersService.delete({ userId: user.id, id: connection.id });
+			runtime.state.available = false;
 			expect((await api.applications.getById({ id })).aiMetadata).toEqual(saved.aiMetadata);
 			expect(JSON.stringify((await api.auth.exportData({})).applications)).toContain(saved.aiMetadata?.aiOperationId);
 			expect(requests).toHaveLength(1);
@@ -538,9 +557,9 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 				const groups = (await api.ai.usage({})).groups;
 				expect(groups).toEqual(
 					expect.arrayContaining([
-						expect.objectContaining({ action: "tailor-resume", requests: 3, model: "capable-model" }),
-						expect.objectContaining({ action: "draft-letter", requests: 1, model: "capable-model" }),
-						expect.objectContaining({ action: "answer", requests: 2, model: "main-model" }),
+						expect.objectContaining({ action: "tailor-resume", requests: 3, model: "Fixture model" }),
+						expect.objectContaining({ action: "draft-letter", requests: 1, model: "Fixture model" }),
+						expect.objectContaining({ action: "answer", requests: 2, model: "Fixture model" }),
 					]),
 				);
 				expect(requests).toHaveLength(6);
@@ -569,7 +588,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 
 	it.each(["saved", "applied"] as const)("keeps %s MCP/REST tailoring pending until reviewed", (stage) =>
 		run(async () => {
-			const connection = await provider();
+			await provider();
 			const api = client();
 			const data = structuredClone(sampleResumeData);
 			data.summary.content = "<p>Built fictional reliable services.</p>";
@@ -631,7 +650,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			expect(edit.status).toBe("pending");
 			expect(output?.output?.tailoredFor).toBe(application.id);
 			expect(requests).toHaveLength(3);
-			expect(requests.every((request) => request.model === "capable-model")).toBe(true);
+			expect(requests.every((request) => request.model === "Fixture model")).toBe(true);
 			expect(JSON.stringify(requestMessages)).not.toContain(data.metadata.notes);
 			expect(JSON.stringify(requestMessages)).not.toContain(application.notes);
 			const accepted = await api.resume.update({
@@ -645,10 +664,10 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			expect(accepted.aiOperationIds).toEqual(aiOperationIds(message?.metadata));
 			expect(accepted.aiUsage?.requests).toBe(3);
 			expect((await api.ai.usage({})).groups).toEqual([
-				expect.objectContaining({ action: "tailor-resume", requests: 3, model: "capable-model" }),
+				expect.objectContaining({ action: "tailor-resume", requests: 3, model: "Fixture model" }),
 			]);
 			expect(requests).toHaveLength(3);
-			await aiProvidersService.delete({ userId: user.id, id: connection.id });
+			runtime.state.available = false;
 			const reloaded = await api.resume.getById({ id: copy.id });
 			expect(reloaded.aiUsage).toEqual(accepted.aiUsage);
 			expect(reloaded.aiOperationIds).toEqual(accepted.aiOperationIds);
@@ -776,18 +795,9 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 		}));
 
 	const provider = async (ownerId = user.id) => {
-		const created = await aiProvidersService.create({
-			userId: ownerId,
-			label: "Fictional connection",
-			provider: "openai-compatible",
-			model: "main-model",
-			fastModel: "fast-model",
-			capableModel: "capable-model",
-			baseURL,
-			apiKey: "synthetic-key-207",
-		});
-		await pool.query("update ai_providers set enabled=true,test_status='success' where id=$1", [created.id]);
-		return aiProvidersService.getRunnableById({ userId: ownerId, id: created.id });
+		const connection = await aiProvidersService.getDefaultRunnable({ userId: ownerId });
+		if (!connection) throw new Error("The fixture has no selected text model.");
+		return connection;
 	};
 	beforeAll(async () => {
 		await admin.query(`create schema ${namespace}`);
@@ -802,6 +812,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			);
 		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 		baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+		modelFixture.origin = baseURL;
 	}, 30000);
 	beforeEach(async () => {
 		release();
@@ -866,7 +877,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			expect(await readAiUsage(user.id, [usage.operationId, usage.operationId])).toEqual({
 				requests: 2,
 				models: [
-					{ providerId: connection.id, label: connection.label, provider: connection.provider, model: "fast-model" },
+					{ providerId: connection.id, label: connection.label, provider: connection.provider, model: "Fixture model" },
 				],
 			});
 			const records = (await pool.query("select * from ai_request")).rows;
@@ -953,21 +964,17 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			expect((await client().ai.usage({})).requests).toBe(2);
 		}));
 
-	it.each(["disabled", "untested", "foreign", "deleted-account"] as const)(
-		"refuses %s before recording or transmitting",
-		(kind) =>
-			run(async () => {
-				const connection = await provider();
-				const usage = createAiUsage(kind === "foreign" ? "usage-bob" : user.id, "improve", connection);
-				const model = getModel({ ...connection, usage });
-				if (kind === "disabled") await pool.query("update ai_providers set enabled=false where id=$1", [connection.id]);
-				if (kind === "untested")
-					await aiProvidersService.update({ userId: user.id, id: connection.id, model: "replacement" });
-				if (kind === "deleted-account") await pool.query('delete from "user" where id=$1', [user.id]);
-				await expect(generateText({ model, prompt: "Must not leave", maxRetries: 0 })).rejects.toThrow();
-				expect(requests).toEqual([]);
-				expect((await pool.query("select * from ai_request")).rows).toEqual([]);
-			}),
+	it.each(["revoked", "foreign", "deleted-account"] as const)("refuses %s before recording or transmitting", (kind) =>
+		run(async () => {
+			const connection = await provider();
+			const usage = createAiUsage(kind === "foreign" ? "usage-bob" : user.id, "improve", connection);
+			const model = getModel({ ...connection, usage });
+			if (kind === "revoked") runtime.controller.abort();
+			if (kind === "deleted-account") await pool.query('delete from "user" where id=$1', [user.id]);
+			await expect(generateText({ model, prompt: "Must not leave", maxRetries: 0 })).rejects.toThrow();
+			expect(requests).toEqual([]);
+			expect((await pool.query("select * from ai_request")).rows).toEqual([]);
+		}),
 	);
 
 	it("checks shared document versions at transport and fails closed when meter persistence fails", () =>
@@ -1014,7 +1021,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 					providerId: connection.id,
 					label: connection.label,
 					provider: connection.provider,
-					model: "fast-model",
+					model: "Fixture model",
 				};
 				await db.insert(tables.aiRequest).values([
 					{ ...common, userId: user.id, createdAt: new Date(new Date(start).getTime() - 1) },
@@ -1023,7 +1030,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 						...common,
 						userId: user.id,
 						action: "assistant",
-						model: "capable-model",
+						model: "Fixture model",
 						createdAt: new Date(new Date(end).getTime() - 1),
 					},
 					{ ...common, userId: user.id, createdAt: new Date(end) },
@@ -1039,8 +1046,8 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 				expect((report.end.getTime() - report.start.getTime()) / 3_600_000).toBe(hours);
 				expect(report.groups).toEqual(
 					expect.arrayContaining([
-						expect.objectContaining({ action: "improve", model: "fast-model", requests: 1 }),
-						expect.objectContaining({ action: "assistant", model: "capable-model", requests: 1 }),
+						expect.objectContaining({ action: "improve", model: "Fixture model", requests: 1 }),
+						expect.objectContaining({ action: "assistant", model: "Fixture model", requests: 1 }),
 					]),
 				);
 				expect(report.groups).toHaveLength(2);
@@ -1048,86 +1055,19 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			}),
 	);
 
-	it("authorizes and meters native search when an approved Coach tool runs before the next model step", () =>
+	it("does not authorize provider-executed search through an operator key", () =>
 		run(async () => {
-			const connection = await aiProvidersService.create({
-				userId: user.id,
-				label: "Fictional direct connection",
-				provider: "openai",
-				model: "gpt-4.1-mini",
-				apiKey: "fictional-direct-key",
-			});
-			await pool.query("update ai_providers set enabled=true,test_status='success' where id=$1", [connection.id]);
-			const [current] = await aiProvidersService.list({ userId: user.id });
-			if (!current) throw new Error("Missing direct fixture connection");
-			await webAccessService.save(user.id, "firecrawl", "fictional-web-key");
-			const failedConnection = await webAccessService.resolve(user.id, true);
-			await webAccessService.recordTest(user.id, failedConnection, {
-				search: { success: false, error: "auth" },
-				read: { success: false, error: "auth" },
-			});
-			expect(await webAccessService.resolve(user.id)).toBeNull();
-			mode = "native-search";
-			const original = globalThis.fetch;
-			vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-				const request = new Request(input, init);
-				const url = new URL(request.url);
-				if (url.origin !== "https://api.openai.com" && url.origin !== "https://api.firecrawl.dev")
-					return original(input, init);
-				return original(url.origin === "https://api.firecrawl.dev" ? `${baseURL}/firecrawl` : `${baseURL}/responses`, {
-					method: request.method,
-					headers: request.headers,
-					body: await request.arrayBuffer(),
-					signal: request.signal,
-				});
-			});
-			try {
-				const api = client(
-					undefined,
-					new Headers({ "x-ai-native-search": "1", "x-ai-destination": aiDestination(current) }),
-				);
-				const thread = await api.agent.threads.start({ scope: "career", aiProviderId: current.id });
-				const send = async (message: UIMessage) => {
-					const stream = await api.agent.messages.send({
-						threadId: thread.id,
-						message,
-						context: { web: true, memory: true, application: true },
-					});
-					for await (const chunk of stream) expect(typeof chunk).toBe("string");
-					return api.agent.threads.get({ id: thread.id });
-				};
-				const pending = await send({
-					id: "query",
-					role: "user",
-					parts: [{ type: "text", text: "Find fictional engineer roles" }],
-				});
-				const approval = pending.messages.find((message) =>
-					message.parts.some((part) => part.type === "tool-search_web"),
-				);
-				if (!approval) throw new Error("Missing exact query approval");
-				expect(requests.map((request) => request.path)).toEqual(["/v1/responses"]);
-				const answered = structuredClone(approval) as UIMessage;
-				for (const part of answered.parts) {
-					const tool = part as typeof part & { state?: string; approval?: { id: string; approved?: boolean } };
-					if (tool.type === "tool-search_web" && tool.approval) {
-						tool.state = "approval-responded";
-						tool.approval.approved = true;
-					}
-				}
-				const completed = await send(answered);
-				expect(JSON.stringify(completed.messages)).toContain("https://jobs.example.com/engineer");
-				expect(requests.map((request) => request.path)).toEqual([
-					"/v1/responses",
-					"/v1/firecrawl",
-					"/v1/responses",
-					"/v1/responses",
-				]);
-				const report = await api.ai.usage({ includeWebSearch: true });
-				expect(report.groups).toEqual([expect.objectContaining({ action: "career-chat", requests: 3 })]);
-				expect((await webAccessService.status(user.id)).testResult?.search).toEqual({ success: false, error: "auth" });
-			} finally {
-				vi.unstubAllGlobals();
-			}
+			await expect(
+				aiProvidersService.create({
+					userId: user.id,
+					provider: "openai",
+					label: "Old",
+					model: "old-model",
+					apiKey: "test-only",
+				}),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			expect(requests).toHaveLength(0);
+			expect((await pool.query("select * from ai_request")).rows).toHaveLength(0);
 		}));
 
 	it("aggregates native-search attempts compatibly for old clients and separates opted-in reports without losing account isolation", () =>
@@ -1284,7 +1224,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			expect(snapshots[0]?.aiUsage).toEqual({
 				requests: 1,
 				models: [
-					{ providerId: connection.id, label: connection.label, provider: connection.provider, model: "main-model" },
+					{ providerId: connection.id, label: connection.label, provider: connection.provider, model: "Fixture model" },
 				],
 			});
 			expect(snapshots[0]?.data).toMatchObject({
@@ -1383,7 +1323,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 					expect(accepted.aiOperationIds).toEqual(sources);
 					expect(accepted.aiUsage).toMatchObject({
 						requests: 3,
-						models: [expect.objectContaining({ providerId: connection.id, model: "capable-model" })],
+						models: [expect.objectContaining({ providerId: connection.id, model: "Fixture model" })],
 					});
 					if (ending === "stop") await api.agent.messages.stop({ threadId: thread.id });
 				} finally {
@@ -1713,7 +1653,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			expect(result.aiUsage).toEqual({
 				requests: 1,
 				models: [
-					{ providerId: connection.id, label: connection.label, provider: connection.provider, model: "fast-model" },
+					{ providerId: connection.id, label: connection.label, provider: connection.provider, model: "Fixture model" },
 				],
 			});
 			expect((await pool.query("select * from resume")).rows).toEqual([]);
@@ -1736,7 +1676,10 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			const connection = await provider();
 			const api = client();
 			mode = "resume";
-			const file = { name: "fictional.pdf", data: Buffer.from("%PDF-fictional").toString("base64") };
+			const file = {
+				name: "fictional.pdf",
+				data: (await readFile(new URL("../resume/fixtures/import-review.pdf", import.meta.url))).toString("base64"),
+			};
 			const legacy = await api.ai.parsePdf({ file });
 			expect(legacy).not.toHaveProperty("aiOperationIds");
 			const bytes = zipSync({
@@ -1756,7 +1699,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			const expected = {
 				requests: 1,
 				models: [
-					{ providerId: connection.id, label: connection.label, provider: connection.provider, model: "fast-model" },
+					{ providerId: connection.id, label: connection.label, provider: connection.provider, model: "Fixture model" },
 				],
 			};
 			expect(imported.aiOperationIds).toEqual(aiOperationIds);
@@ -1822,8 +1765,9 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			const publicResult = await api.resume.getBySlug({ username: user.username, slug: published.slug });
 			expect(publicResult).not.toHaveProperty("aiOperationIds");
 			expect(publicResult).not.toHaveProperty("aiUsage");
-			await aiProvidersService.update({ userId: user.id, id: connection.id, label: "Renamed", model: "replacement" });
-			await aiProvidersService.delete({ userId: user.id, id: connection.id });
+			runtime.record.revision = "2";
+			runtime.state.label = "Replacement model";
+			runtime.state.available = false;
 			expect((await api.resume.getById({ id })).aiUsage).toEqual(expected);
 			const restored = await api.resume.restoreVersion({ resumeId: id, versionId: first.id, proposalSafety: "v1" });
 			expect(restored.aiUsage).toEqual(expected);
@@ -1890,7 +1834,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			const expected = {
 				requests: 1,
 				models: [
-					{ providerId: connection.id, label: connection.label, provider: connection.provider, model: "capable-model" },
+					{ providerId: connection.id, label: connection.label, provider: connection.provider, model: "Fixture model" },
 				],
 			};
 			expect(kept.aiOperationIds).toEqual([source.aiOperationId]);
@@ -1954,7 +1898,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			await expect(
 				api.letters.import({ document: portable, aiOperationIds: ["foreign-letter"] }),
 			).rejects.toMatchObject({ code: "BAD_REQUEST" });
-			await aiProvidersService.delete({ userId: user.id, id: connection.id });
+			runtime.state.available = false;
 			expect((await client(["read"]).letters.getById({ id: letter.id })).aiUsage).toEqual(expected);
 			await pool.query("update cover_letter_version set data=data-'aiOperationIds' where id=$1", [created.id]);
 			const restored = await api.letters.restoreVersion({ id: letter.id, versionId: created.id, proposalSafety: "v1" });
@@ -1996,7 +1940,7 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			expect(saved[0]?.aiUsage).toEqual({
 				requests: 1,
 				models: [
-					{ providerId: connection.id, label: connection.label, provider: connection.provider, model: "main-model" },
+					{ providerId: connection.id, label: connection.label, provider: connection.provider, model: "Fixture model" },
 				],
 			});
 			const [resume] = await db
@@ -2020,8 +1964,9 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			expect(writing?.review.summary).toBe("Fictional saved wording review");
 			expect(writing?.aiOperationIds).toEqual([expect.any(String)]);
 			expect(writing?.aiUsage).toEqual(saved[0]?.aiUsage);
-			await aiProvidersService.update({ userId: user.id, id: connection.id, label: "Renamed", model: "replacement" });
-			await aiProvidersService.delete({ userId: user.id, id: connection.id });
+			runtime.record.revision = "2";
+			runtime.state.label = "Replacement model";
+			runtime.state.available = false;
 			expect((await client().career.savedItems({ applicationId: application.id }))[0]?.aiUsage).toEqual(
 				saved[0]?.aiUsage,
 			);
@@ -2031,7 +1976,11 @@ describe.skipIf(!databaseUrl)("AI request metering through installed SDK, protec
 			);
 			const report = await client(["read"]).ai.usage({ userId: "usage-bob" } as {});
 			expect(report.requests).toBe(2);
-			expect(report.groups[0]).toMatchObject({ action: "reply", label: "Fictional connection", model: "main-model" });
+			expect(report.groups[0]).toMatchObject({
+				action: "reply",
+				label: "Nimi",
+				model: "Fixture model",
+			});
 			const exported = await client(["read"]).auth.exportData({});
 			expect(exported.career.aiRequests).toHaveLength(2);
 			expect(exported.career.writingReviews).toHaveLength(1);

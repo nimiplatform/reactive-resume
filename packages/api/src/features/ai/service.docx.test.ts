@@ -1,13 +1,16 @@
 import { Buffer } from "node:buffer";
 import { deflateRawSync } from "node:zlib";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { aroundEach, afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { zipSync } from "fflate";
 import { defaultResumeData } from "@reactive-resume/schema/resume/default";
+import { testResumeRuntime } from "../../test-nimi-runtime";
 
 const generateTextMock = vi.hoisted(() => vi.fn());
 const envMock = vi.hoisted(() => ({
 	FLAG_ALLOW_UNSAFE_AI_BASE_URL: false,
 }));
+
+aroundEach((runTest) => testResumeRuntime().run(runTest));
 
 vi.mock("@reactive-resume/env/server", () => ({ env: envMock }));
 vi.mock("ai", async (importOriginal) => {
@@ -95,6 +98,7 @@ const part = (root: string, ...texts: string[]) =>
 describe("AI DOCX parsing", () => {
 	it("sends DOCX content as extracted text instead of an unsupported file part", async () => {
 		generateTextMock.mockResolvedValue({ text: JSON.stringify(defaultResumeData) });
+		await (await import("./runtime")).resumeTextSelection();
 
 		await aiService.parseDocx({
 			usage: {
@@ -116,7 +120,7 @@ describe("AI DOCX parsing", () => {
 		const messages = JSON.stringify(request.messages);
 
 		expect(messages).toContain("Jane Doe & Co");
-		expect(messages).toContain("converted to plain text");
+		expect(messages).toContain("resume content");
 		expect(messages).not.toContain('"type":"file"');
 	});
 });

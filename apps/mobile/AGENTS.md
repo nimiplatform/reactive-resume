@@ -49,11 +49,7 @@ a production account.
 
 ## Releases
 
-There is no EAS and no OTA update: every change, JavaScript included, reaches users as a store build. A push to `main`
-that touches the app's inputs builds both platforms and uploads them to TestFlight and Play Internal testing
-(`.github/workflows/mobile-release.yml`, Fastlane in `tooling/mobile`). Bump `version` in `app.config.ts` before a new
-App Store version and update `store/metadata.json` release notes. Procedure: `.agents/docs/runbooks/mobile-releases.md`;
-workflow and secrets: `.agents/docs/runbooks/mobile-ci.md`.
+There is no EAS and no OTA update: every change, JavaScript included, reaches users as a store build. The Nimi fork retains the mobile sources and Fastlane build tooling. The upstream store publishing workflow is retired in this fork.
 
 ## Parity exceptions
 

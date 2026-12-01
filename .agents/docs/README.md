@@ -23,3 +23,17 @@ worktree. `pnpm check:agent-docs` checks that repo paths named in these docs exi
 - **Repo skills**: `.agents/skills/<name>/SKILL.md`. Only skills allow-listed in `.gitignore` are tracked.
 
 New decision records take the next number: `decisions/<NNNN>-<topic>.md` with a `Status:` line and dated decision.
+
+## Local development notes
+
+- `drizzle-kit` reads `DATABASE_URL` from the environment only; run it through the root `db:*` scripts.
+- Startup applies migrations and verifies the schema; `STRICT_SCHEMA_CHECK=true` makes drift fatal.
+- `.env.example` ships SeaweedFS S3 defaults: run SeaweedFS or set `STORAGE_BACKEND=local`.
+- Without SMTP no email is sent. Production logs only the recipient and subject; `pnpm dev` prints the full email,
+  links included.
+- Vercel module-loading failures: bundle CommonJS server dependencies through `bundledInteropPackages` in
+  `apps/server/vite.config.ts`; Vercel's service builder drops their pnpm links.
+- Playwright starts `node apps/server/dist/index.mjs` directly; build first, and keep that direct command.
+- Deployment smoke tests create and delete accounts; run them only against a dedicated test installation
+  (`docs/contributing/deployment-checks.mdx`).
+- CodeRabbit is not set up for automatic reviews; don't wait for it.

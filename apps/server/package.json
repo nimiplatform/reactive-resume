@@ -92,7 +92,11 @@
 		"ts-pattern": "catalog:",
 		"unique-names-generator": "^4.7.1",
 		"uuid": "^14.0.3",
-		"zod": "catalog:"
+		"zod": "catalog:",
+		"@nimiplatform/sdk": "^0.24.0-rc.14",
+		"@nimiplatform/sdk-adapter-vercel-ai": "0.8.0-rc.6",
+		"@nimiplatform/kit": "^0.24.0-rc.23",
+		"word-extractor": "1.0.4"
 	},
 	"devDependencies": {
 		"@cloudflare/workers-types": "catalog:",
@@ -104,5 +108,9 @@
 		"tsx": "^4.23.15",
 		"typescript": "catalog:",
 		"vite-plus": "catalog:"
+	},
+	"optionalDependencies": {
+		"@embedded-postgres/windows-x64": "catalog:",
+		"@embedded-postgres/darwin-arm64": "catalog:"
 	}
 }

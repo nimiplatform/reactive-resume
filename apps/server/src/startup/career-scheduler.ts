@@ -1,14 +1,14 @@
 import { runCareerJobs } from "@reactive-resume/api/features/career/jobs";
 
 /** The long-running Node server owns ticks; PostgreSQL coordinates work across server instances. */
-export function startCareerScheduler() {
+export function startCareerScheduler(run = runCareerJobs) {
 	let stopped = false;
 	let inFlight: Promise<void> | null = null;
 
 	const tick = () => {
 		if (stopped || inFlight) return;
 		inFlight = Promise.resolve()
-			.then(runCareerJobs)
+			.then(run)
 			.then(() => undefined)
 			.catch(() => {
 				console.error("[career] Scheduled work failed. Eligible jobs will retry on a later tick.");

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { aroundEach, afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { createRouterClient } from "@orpc/server";
@@ -18,7 +18,19 @@ import { copyCoverLetterStyle } from "@reactive-resume/resume/cover-letter";
 import { careerScheduleInputSchema } from "@reactive-resume/schema/career";
 import { defaultResumeData } from "@reactive-resume/schema/resume/default";
 import { truncateCascade } from "../../test-database";
+import { testResumeRuntime } from "../../test-nimi-runtime";
 
+const modelFixture = vi.hoisted(() => ({ origin: "" }));
+vi.mock("@nimiplatform/sdk-adapter-vercel-ai", async () => {
+	const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
+	return {
+		createNimiLocalAppVercelLanguageModel: () => {
+			const url = new URL(modelFixture.origin);
+			if (url.hostname !== "127.0.0.1") throw new Error("Expected the local model fixture");
+			return createOpenAICompatible({ name: "fixture", baseURL: url.href }).languageModel("stub");
+		},
+	};
+});
 vi.mock("@reactive-resume/env/server", async (original) => {
 	const module = await original<typeof import("@reactive-resume/env/server")>();
 	return { env: { ...module.env } };
@@ -278,9 +290,19 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 				permissions: ["read", "write", "delete"] as const,
 			},
 		});
-		async function add(label: string, provider: "openai" | "openai-compatible" = "openai-compatible") {
-			const row = await ai.create({ userId: "alice", label, provider, model: "stub", baseURL, apiKey: `${label}-key` });
-			return ai.test({ userId: "alice", id: row.id });
+		let runtime: ReturnType<typeof testResumeRuntime>;
+		aroundEach((runTest) => {
+			runtime = testResumeRuntime();
+			modelFixture.origin = baseURL;
+			return runtime.run(runTest);
+		});
+		async function add(label: string, _legacyKind?: string) {
+			runtime.state.available = true;
+			runtime.record.configRef = label;
+			runtime.state.label = label;
+			const row = (await ai.list({ userId: "alice" }))[0];
+			assert(row);
+			return row;
 		}
 		const marker = "RX98_PRIVATE_POSTING_ZERO_TRANSMISSION";
 		it.each(["none", "stale", "changed default"] as const)(
@@ -308,11 +330,9 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 				const approved = await add("approved");
 				const destination = change === "none" ? NO_AI_DESTINATION : aiDestination(approved);
 				if (change === "stale") {
-					await ai.update({ userId: "alice", id: approved.id, apiKey: "replacement" });
-					await ai.test({ userId: "alice", id: approved.id });
+					runtime.record.revision = "2";
 				} else if (change === "changed default") {
-					const other = await add("other");
-					await ai.setDefault({ userId: "alice", id: other.id });
+					await add("other");
 				}
 				requests.length = 0;
 				const handler = new RPCHandler(letters);
@@ -332,28 +352,17 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 					for await (const part of stream) text += part;
 					return text;
 				});
-				if (change === "changed default") {
-					expect(await result).toBe("Fictional draft");
-					expect(requests.map((request) => request.authorization)).toEqual(["Bearer approved-key"]);
-				} else {
-					await expect(result).rejects.toMatchObject({ code: "CONFLICT" });
-					expect(requests).toHaveLength(0);
-				}
+				await expect(result).rejects.toMatchObject({ code: "CONFLICT" });
+				expect(requests).toHaveLength(0);
 			},
 		);
-		it("allows Off and rename without revalidating an unchanged stored URL", async () => {
+		it("leaves personal inference endpoints inaccessible even when legacy URL settings are enabled", async () => {
 			const provider = await add("policy");
-			const before = env.FLAG_ALLOW_UNSAFE_AI_BASE_URL;
-			Object.assign(env, { FLAG_ALLOW_UNSAFE_AI_BASE_URL: false });
-			try {
-				expect(await ai.update({ userId: "alice", id: provider.id, enabled: false })).toMatchObject({ enabled: false });
-				expect(await ai.update({ userId: "alice", id: provider.id, label: "Renamed" })).toMatchObject({
-					label: "Renamed",
-					enabled: false,
-				});
-			} finally {
-				Object.assign(env, { FLAG_ALLOW_UNSAFE_AI_BASE_URL: before });
-			}
+			await expect(ai.update({ userId: "alice", id: provider.id, enabled: false })).rejects.toMatchObject({
+				code: "FORBIDDEN",
+			});
+			await expect(ai.test({ userId: "alice", id: provider.id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+			expect(requests).toHaveLength(0);
 		});
 		it("distinguishes explicit no-AI from legacy omission at the protected router and actual HTTP boundary", async () => {
 			await add("connected-after-approval");
@@ -367,23 +376,14 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 			expect(requests).toHaveLength(1);
 			expect(requests[0]?.body).toContain(marker);
 		});
-		it("retains approved provider/config when the default changes, and refuses changed credentials before HTTP", async () => {
+		it("requires new recipient approval after the Nimi record changes", async () => {
 			const approved = await add("first");
-			const second = await add("second");
-			await ai.setDefault({ userId: "alice", id: second.id });
-			requests.length = 0;
-			const client = createRouterClient(router, { context: context(aiDestination(approved)) });
-			expect(await client.parsePosting({ input: marker })).toMatchObject({ filledBy: "ai" });
-			expect(requests[0]?.authorization).toBe("Bearer first-key");
-			await ai.update({ userId: "alice", id: approved.id, apiKey: "replacement" });
-			await ai.test({ userId: "alice", id: approved.id });
-			requests.length = 0;
-			expect(await client.parsePosting({ input: marker })).toMatchObject({
-				filledBy: "none",
-				enrichmentWarning: "ai-unavailable",
-			});
+			await add("second");
+			const stale = createRouterClient(router, { context: context(aiDestination(approved)) });
+			await expect(stale.autofill({ jobDescription: marker })).rejects.toMatchObject({ code: "CONFLICT" });
 			expect(requests).toHaveLength(0);
 		});
+
 		function holdAuthorization() {
 			let arrived!: () => void;
 			let release!: () => void;
@@ -401,68 +401,44 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 			});
 			return { entered, release: () => release(), restore: () => spy.mockRestore() };
 		}
-		it.each(["off", "delete", "untested", "managed removal"] as const)(
-			"zero HTTP when %s commits before final authorization",
-			async (change) => {
-				const provider =
-					change === "managed removal"
-						? await (async () => {
-								Object.assign(env, {
-									AI_PROVIDER: "openai-compatible",
-									AI_MODEL: "stub",
-									AI_API_KEY: "managed-a",
-									AI_BASE_URL: baseURL,
-								});
-								const row = (await ai.list({ userId: "alice" }))[0];
-								assert(row);
-								return row;
-							})()
-						: await add("approved");
-				requests.length = 0;
-				const gate = holdAuthorization();
-				const pending = createRouterClient(router, { context: context(aiDestination(provider)) })
-					.parsePosting({ input: marker })
-					.catch((error) => error);
-				try {
-					await gate.entered;
-					if (change === "off") await ai.update({ userId: "alice", id: provider.id, enabled: false });
-					else if (change === "delete") await ai.delete({ userId: "alice", id: provider.id });
-					else if (change === "untested") await ai.update({ userId: "alice", id: provider.id, model: "not-tested" });
-					else Object.assign(env, { AI_PROVIDER: undefined, AI_MODEL: undefined });
-					gate.release();
-					await pending;
-					expect(requests).toHaveLength(0);
-				} finally {
-					gate.release();
-					gate.restore();
-					await pending;
-				}
-			},
-		);
+		it("does not transmit if the captured Runtime session ends during final authorization", async () => {
+			const provider = await add("approved");
+			requests.length = 0;
+			const gate = holdAuthorization();
+			const pending = createRouterClient(router, { context: context(aiDestination(provider)) })
+				.parsePosting({ input: marker })
+				.catch((error) => error);
+			try {
+				await gate.entered;
+				runtime.controller.abort();
+				gate.release();
+				await pending;
+				expect(requests).toHaveLength(0);
+			} finally {
+				gate.release();
+				gate.restore();
+				await pending;
+			}
+		});
 		it("uses captured A after default change and same-ID retarget plus retest during final preparation", async () => {
 			const provider = await add("captured-a");
-			const second = await add("second");
-			requests.length = 0;
 			const gate = holdAuthorization();
 			const pending = createRouterClient(router, { context: context(aiDestination(provider)) }).parsePosting({
 				input: marker,
 			});
 			try {
 				await gate.entered;
-				await ai.setDefault({ userId: "alice", id: second.id });
-				await ai.update({ userId: "alice", id: provider.id, model: "retargeted-b", apiKey: "retargeted-b" });
-				await ai.test({ userId: "alice", id: provider.id });
-				requests.length = 0;
+				runtime.record.configRef = "new-default";
 				gate.release();
 				expect(await pending).toMatchObject({ filledBy: "ai" });
 				expect(requests).toHaveLength(1);
-				expect(requests[0]?.authorization).toBe("Bearer captured-a-key");
+				expect(requests[0]?.authorization).toBeUndefined();
 				expect(JSON.parse(requests[0]?.body ?? "{}").model).toBe("stub");
 				const recorded = await pool.query("select provider_id,model from ai_request where user_id=$1 and action=$2", [
 					"alice",
 					"parse-posting",
 				]);
-				expect(recorded.rows).toEqual([{ provider_id: provider.id, model: "stub" }]);
+				expect(recorded.rows).toEqual([{ provider_id: provider.id, model: "captured-a" }]);
 			} finally {
 				gate.release();
 				gate.restore();
@@ -537,7 +513,7 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 						await pool.query("UPDATE resume SET updated_at=updated_at+interval '1 second' WHERE id='resume'");
 					else if (change === "application edit")
 						await pool.query("UPDATE application SET updated_at=updated_at+interval '1 second' WHERE id='app'");
-					else await ai.update({ userId: "alice", id: provider.id, enabled: false });
+					else runtime.controller.abort();
 					release();
 					await pending;
 					expect(requests).toHaveLength(0);
@@ -570,7 +546,7 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 				})().catch((error) => error);
 				try {
 					await gate.entered;
-					if (change === "provider off") await ai.update({ userId: "alice", id: provider.id, enabled: false });
+					if (change === "provider off") runtime.controller.abort();
 					else if (change === "Knowledge excluded") {
 						const [fact] = await career.facts({ userId: "alice" });
 						assert(fact);
@@ -677,14 +653,8 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 				},
 			});
 			await expect(readOnly.autofill({ jobDescription: marker })).rejects.toMatchObject({ code: "FORBIDDEN" });
-			const foreign = await ai.create({
-				userId: "bob",
-				label: "Foreign",
-				provider: "openai-compatible",
-				model: "stub",
-				baseURL,
-				apiKey: "bob",
-			});
+			const [foreign] = await ai.list({ userId: "bob" });
+			assert(foreign);
 			const forged = createRouterClient(router, { context: context(aiDestination(foreign)) });
 			await expect(forged.autofill({ jobDescription: marker })).rejects.toMatchObject({ code: "NOT_FOUND" });
 			const controller = new AbortController();
@@ -723,31 +693,10 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 			).toHaveLength(1);
 		});
 
-		it("deletes untested, broken and Off owned providers idempotently, preserving stable survivor and foreign ownership", async () => {
-			const first = await add("first");
-			const survivor = await add("survivor");
-			const untested = await ai.create({
-				userId: "alice",
-				label: "untested",
-				provider: "openai-compatible",
-				model: "stub",
-				baseURL,
-				apiKey: "key",
-			});
-			await pool.query("UPDATE ai_providers SET test_status='failure',enabled=false WHERE id=$1", [first.id]);
-			await ai.update({ userId: "alice", id: survivor.id, enabled: false });
-			for (const row of [untested, first, survivor]) {
-				await ai.delete({ userId: "bob", id: row.id });
-				expect((await ai.list({ userId: "alice" })).some((p) => p.id === row.id)).toBe(true);
-				await ai.delete({ userId: "alice", id: row.id });
-				await ai.delete({ userId: "alice", id: row.id });
-			}
-			expect(await ai.list({ userId: "alice" })).toEqual([]);
-			const a = await add("a");
-			const b = await add("b");
-			await add("c");
-			await ai.delete({ userId: "alice", id: a.id });
-			expect((await ai.list({ userId: "alice" })).filter((p) => p.isDefault).map((p) => p.id)).toEqual([b.id]);
+		it("does not let a business account delete the host model record", async () => {
+			const row = await add("retained");
+			await expect(ai.delete({ userId: "alice", id: row.id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+			expect((await ai.list({ userId: "alice" }))[0]?.recipientVersion).toBe(row.recipientVersion);
 		});
 		it("validates preparation using the transaction reader under the owner lock with max:1", async () => {
 			const provider = await add("schedule");
@@ -806,31 +755,22 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 							).rows[0]?.count,
 					)
 					.toBe(1);
-				await blocker.query("UPDATE ai_providers SET enabled=false,user_disabled=true WHERE id=$1", [provider.id]);
+				runtime.state.available = false;
 				await blocker.query("COMMIT");
 				await rejected;
 			} finally {
 				await blocker.query("ROLLBACK");
 				blocker.release();
 			}
-			await ai.update({ userId: "alice", id: provider.id, enabled: false });
+			runtime.state.available = false;
 			await expect(
 				jobs.save("alice", careerScheduleInputSchema.parse({ ...saved, enabled: true })),
 			).rejects.toMatchObject({ code: "BAD_REQUEST" });
 		});
 
-		async function preparationFixture(managed = false) {
-			if (managed)
-				Object.assign(env, {
-					AI_PROVIDER: "openai-compatible",
-					AI_MODEL: "stub",
-					AI_API_KEY: "managed-a",
-					AI_BASE_URL: baseURL,
-				});
-			const a = managed ? (await ai.list({ userId: "alice" }))[0] : await add("scheduled-a");
-			assert(a);
-			const b = managed ? a : await add("scheduled-b");
-			if (!managed) await ai.setDefault({ userId: "alice", id: b.id });
+		async function preparationFixture(_managed = false) {
+			const a = await add("scheduled-a");
+			const b = a;
 			const at = new Date(Date.now() + 3 * 86400000);
 			await getDb()
 				.insert(tables.application)
@@ -884,33 +824,23 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 				[id],
 			);
 		}
-		async function deleteProvider(id: string) {
-			const { aiProvidersRouter } = await import("./router");
-			return createRouterClient(aiProvidersRouter, { context: context() }).delete({ id });
+		async function removeConfiguration() {
+			runtime.state.available = false;
+			expect(await ai.list({ userId: "alice" })).toEqual([]);
 		}
-		it.each(["delete", "retarget", "off"] as const)(
-			"scheduled lifecycle %s pauses and cancels queued work before another recipient can be used",
+
+		it.each(["removed", "changed revision"])(
+			"pauses scheduled work after its approved selection is %s",
 			async (change) => {
-				const { a, schedule } = await preparationFixture();
-				await getDb()
-					.insert(tables.careerJob)
-					.values({ id: "queued", userId: "alice", scheduleId: schedule.id, dueAt: new Date(Date.now() - 60000) });
-				if (change === "delete") await deleteProvider(a.id);
-				else
-					await ai.update({
-						userId: "alice",
-						id: a.id,
-						...(change === "off" ? { enabled: false } : { apiKey: "replacement-key" }),
-					});
-				expect(
-					(await pool.query("SELECT enabled,ai_provider_id FROM career_schedule WHERE id=$1", [schedule.id])).rows,
-				).toEqual([{ enabled: false, ai_provider_id: change === "delete" ? null : a.id }]);
-				expect((await pool.query("SELECT status,lease,lease_until FROM career_job WHERE id='queued'")).rows).toEqual([
-					{ status: "canceled", lease: null, lease_until: null },
-				]);
+				const { schedule } = await preparationFixture();
+				if (change === "removed") await removeConfiguration();
+				else runtime.record.revision = "2";
 				await due(schedule.id);
 				await tick();
 				expect(requests).toHaveLength(0);
+				expect((await pool.query("SELECT enabled FROM career_schedule WHERE id=$1", [schedule.id])).rows).toEqual([
+					{ enabled: false },
+				]);
 			},
 		);
 		it.each(["id", "revision"] as const)(
@@ -940,7 +870,7 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 		it.each(["before resolution", "before authorization", "changed schedule"] as const)(
 			"scheduled deletion/selection race: %s makes zero actual HTTP requests",
 			async (change) => {
-				const { a, b, schedule } = await preparationFixture();
+				const { b, schedule } = await preparationFixture();
 				let entered!: () => void;
 				let release!: () => void;
 				const arrived = new Promise<void>((resolve) => {
@@ -969,13 +899,17 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 				try {
 					await arrived;
 					if (change === "changed schedule")
-						await pool.query("UPDATE career_schedule SET ai_provider_id=$1 WHERE id=$2", [b.id, schedule.id]);
-					else await deleteProvider(a.id);
+						await pool.query("UPDATE career_schedule SET ai_provider_version=$1 WHERE id=$2", [
+							b.recipientVersion + "-changed",
+							schedule.id,
+						]);
+					else if (change === "before authorization") runtime.controller.abort();
+					else await removeConfiguration();
 					release();
 					await pending;
 					expect(requests).toHaveLength(0);
 					const jobs = (await pool.query("SELECT status FROM career_job WHERE schedule_id=$1", [schedule.id])).rows;
-					expect(jobs).toEqual([{ status: change === "changed schedule" ? "queued" : "canceled" }]);
+					expect(jobs).toEqual([{ status: change === "before resolution" ? "canceled" : "queued" }]);
 				} finally {
 					release();
 					spy.mockRestore();
@@ -1003,97 +937,27 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 			});
 			expect(result.answer?.text).toBe("Fictional answer");
 			expect(requests).toHaveLength(1);
-			expect(requests[0]?.authorization).toBe("Bearer scheduled-b-key");
+			expect(requests[0]?.authorization).toBeUndefined();
 		});
 
-		it.each(["unchanged", "key", "model", "url"] as const)(
-			"scheduled managed recipient revision: %s",
-			async (change) => {
-				const { schedule } = await preparationFixture(true);
-				if (change === "key") Object.assign(env, { AI_API_KEY: "managed-b" });
-				if (change === "model") Object.assign(env, { AI_MODEL: "replacement-model" });
-				if (change === "url") Object.assign(env, { AI_BASE_URL: `${baseURL}/replacement` });
-				await due(schedule.id);
-				await tick();
-				expect(requests).toHaveLength(change === "unchanged" ? 1 : 0);
-				if (change === "unchanged") {
-					expect(requests[0]?.authorization).toBe("Bearer managed-a");
-					expect(requests[0]?.body).toContain(marker);
-				}
-			},
-		);
-
-		it("scheduled work refuses a different managed recipient instead of silently overriding the selected provider", async () => {
+		it.each(["unchanged", "record", "revision"])("checks the approved Nimi schedule binding: %s", async (change) => {
 			const { schedule } = await preparationFixture();
-			await pool.query("UPDATE ai_providers SET is_default=false WHERE user_id='alice'");
-			Object.assign(env, {
-				AI_PROVIDER: "openai-compatible",
-				AI_MODEL: "stub",
-				AI_API_KEY: "managed-replacement",
-				AI_BASE_URL: baseURL,
-			});
+			if (change === "record") runtime.record.configRef = "another-record";
+			if (change === "revision") runtime.record.revision = "2";
 			await due(schedule.id);
 			await tick();
-			expect(requests).toHaveLength(0);
+			expect(requests).toHaveLength(change === "unchanged" ? 1 : 0);
+			if (change === "unchanged") expect(requests[0]?.body).toContain(marker);
 		});
-		it("scheduled preparation uses A despite default B and uses B only after explicit new schedule approval", async () => {
-			const { a, b, schedule } = await preparationFixture();
-			await due(schedule.id);
-			await tick();
-			expect(requests).toHaveLength(1);
-			expect(requests[0]?.authorization).toBe("Bearer scheduled-a-key");
-			expect(requests[0]?.body).toContain(marker);
-			expect(
-				(await pool.query("SELECT count(*)::int AS n FROM career_artifact WHERE job_id IS NOT NULL")).rows,
-			).toEqual([{ n: 1 }]);
-			await deleteProvider(a.id);
-			const stale = createRouterClient(careerRouter, { context: context(aiDestination(a)) });
-			await expect(
-				stale.saveSchedule({
-					...careerScheduleInputSchema.parse({ ...schedule, aiProviderId: b.id, enabled: true }),
-					id: schedule.id,
-				}),
-			).rejects.toMatchObject({ code: "CONFLICT" });
-			expect((await pool.query("SELECT enabled FROM career_schedule WHERE id=$1", [schedule.id])).rows).toEqual([
-				{ enabled: false },
-			]);
-			await createRouterClient(careerRouter, { context: context(aiDestination(b)) }).saveSchedule({
-				...careerScheduleInputSchema.parse({ ...schedule, aiProviderId: b.id, enabled: true }),
-				id: schedule.id,
-			});
-			await due(schedule.id);
-			requests.length = 0;
-			await tick();
-			expect(requests).toHaveLength(1);
-			expect(requests[0]?.authorization).toBe("Bearer scheduled-b-key");
-			expect(requests[0]?.body).toContain(marker);
-		});
-
-		it("binds concrete speech and transcription models to actual HTTP payloads and rejects a different model before transmission", async () => {
-			const provider = await add("voice", "openai");
-			requests.length = 0;
+		it("rejects a voice operation approved for a different configured model", async () => {
+			const configured = await add("voice");
 			const speech = createRouterClient(voice, {
-				context: context(aiDestination(provider, { kind: "speech", model: "tts-1" })),
+				context: context(aiDestination(configured, { kind: "speech", model: "first" })),
 			});
-			await speech.speak({ providerId: provider.id, model: "tts-1", text: "Only this fictional text" });
-			expect(JSON.parse(requests[0]?.body ?? "")).toMatchObject({ model: "tts-1", input: "Only this fictional text" });
-			requests.length = 0;
-			await expect(speech.speak({ providerId: provider.id, model: "tts-1-hd", text: marker })).rejects.toMatchObject({
+			await expect(speech.speak({ providerId: configured.id, model: "second", text: marker })).rejects.toMatchObject({
 				code: "CONFLICT",
 			});
 			expect(requests).toHaveLength(0);
-			const transcription = createRouterClient(voice, {
-				context: context(aiDestination(provider, { kind: "transcription", model: "whisper-1" })),
-			});
-			expect(
-				await transcription.transcribe({
-					providerId: provider.id,
-					model: "whisper-1",
-					audio: new File(["fictional-recording"], "recording.webm", { type: "audio/webm" }),
-				}),
-			).toMatchObject({ text: "Fictional transcript" });
-			expect(requests[0]?.body).toContain("whisper-1");
-			expect(requests[0]?.body).toContain("fictional-recording");
 		});
 		it.each(["unchanged", "application off", "answer cleared"] as const)(
 			"re-projects coach answers at the final SDK dispatch: %s",

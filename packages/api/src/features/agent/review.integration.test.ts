@@ -5,7 +5,7 @@ import type { QueryConfig } from "pg";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { aroundEach, afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as tables from "@reactive-resume/db/schema";
@@ -18,6 +18,7 @@ import {
 	getProposalState,
 } from "@reactive-resume/resume/proposals";
 import { defaultResumeData } from "@reactive-resume/schema/resume/default";
+import { testResumeRuntime } from "../../test-nimi-runtime";
 
 // Real PostgreSQL and the real agent loop; only the model is scripted, and it records what it was sent.
 const fixture = vi.hoisted(() => {
@@ -29,6 +30,9 @@ const fixture = vi.hoisted(() => {
 		prompts: [] as string[],
 	};
 });
+if (process.platform === "win32") vi.setConfig({ testTimeout: 20_000 });
+aroundEach((runTest) => testResumeRuntime().run(runTest));
+
 vi.mock("@reactive-resume/db/client", () => ({
 	get db() {
 		return fixture.db;
@@ -112,7 +116,6 @@ describe.skipIf(!databaseUrl)("document assistant review on PostgreSQL", () => {
 		documents = (await import("../documents/service")).documentsService;
 		resumes = (await import("../resume/service")).resumeService;
 		loadDocument = (await import("./document")).loadDocument;
-		const { encryptCredential } = await import("../ai/credentials");
 
 		const data = structuredClone(defaultResumeData);
 		data.summary.content = "<p>Built accessible interfaces.</p>";
@@ -134,17 +137,7 @@ describe.skipIf(!databaseUrl)("document assistant review on PostgreSQL", () => {
 			jobDescription: "Accessible design. Mentoring.",
 			requirements: ["Accessible design", "Mentoring"],
 		});
-		await db.insert(tables.aiProvider).values({
-			id: "provider",
-			userId,
-			label: "Scripted",
-			provider: "openai",
-			model: "fixture",
-			...encryptCredential("synthetic-key"),
-			testStatus: "success",
-			enabled: true,
-			isDefault: true,
-		});
+
 		await db.insert(tables.careerFact).values({
 			id: "fact-firefly",
 			userId,

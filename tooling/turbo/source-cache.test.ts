@@ -43,6 +43,10 @@ beforeAll(async () => {
 	for (const [name, deps] of Object.entries(dependencies)) {
 		const packageDirectory = join(directory, "packages", name);
 		await mkdir(packageDirectory, { recursive: true });
+		await writeFile(
+			join(packageDirectory, "write-output.cjs"),
+			'const fs = require("node:fs"); const [folder, name] = process.argv.slice(2); fs.mkdirSync(folder, { recursive: true }); fs.writeFileSync(folder + "/" + name + ".txt", "complete");',
+		);
 		await writeFile(join(packageDirectory, "source.ts"), "export const value = 1;\n");
 		await writeFile(
 			join(packageDirectory, "package.json"),
@@ -57,10 +61,7 @@ beforeAll(async () => {
 						: Object.fromEntries(
 								tasks.map((task) => {
 									const output = task === "test:coverage" ? "coverage" : "reports";
-									return [
-										task,
-										`node -e 'const fs = require("node:fs"); fs.mkdirSync("${output}", { recursive: true }); fs.writeFileSync("${output}/${task.replace(":", "-")}.txt", "complete");'`,
-									];
+									return [task, `node write-output.cjs ${output} ${task.replace(":", "-")}`];
 								}),
 							),
 			}),

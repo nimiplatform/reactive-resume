@@ -80,7 +80,11 @@ export async function checkDocs(root) {
 	const usedImages = new Set();
 	const findings = [];
 	const warn = (path, text, index, message) =>
-		findings.push({ file: relative(root, path), line: text.slice(0, index).split("\n").length, message });
+		findings.push({
+			file: relative(root, path).split(sep).join("/"),
+			line: text.slice(0, index).split("\n").length,
+			message,
+		});
 	for (const [path, { text }] of pages) {
 		const references = [
 			...text.matchAll(/!?\[[^\]]*\]\(([^\s)]+)(?:\s+"[^"]*")?\)|\b(?:src|href)=\s*\{?\s*["']([^"']+)["']/g),
@@ -130,7 +134,7 @@ export async function checkDocs(root) {
 	for (const image of images)
 		if (!usedImages.has(image))
 			findings.push({
-				file: relative(root, image),
+				file: relative(root, image).split(sep).join("/"),
 				line: 1,
 				message: "Image has no documentation reference; verify before removing it.",
 			});

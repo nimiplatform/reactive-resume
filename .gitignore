@@ -98,3 +98,10 @@ temp
 /apps/web/public/capture-helper/
 /apps/web/public/capture-helper.zip
 .vitest/
+
+# Local Nimi builds, reference apps and package archives
+/.nimi/local/
+/dist-web/
+/dist-electron/
+/dist-electron-package/
+!.agents/skills/nimi-app-lifecycle/

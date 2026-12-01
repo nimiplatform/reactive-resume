@@ -26,6 +26,7 @@ import { AddressField } from "./address-field";
 import { CopyLinkButton } from "./copy-link-button";
 import { CustomDomainField } from "./custom-domain-field";
 import { FeedbackLinksSection } from "./feedback-links";
+import { InstanceCopy } from "./instance-copy";
 import { useSharePreviewStore } from "./privacy-preview";
 import { useShareOrigin } from "./use-share-origin";
 import { Crumb, CrumbButton } from "@/components/calm/crumb";
@@ -59,6 +60,21 @@ type ShareView = "share" | "privacy" | "domain" | "feedback";
  * level too. Private is the default; turning the link off keeps the address.
  */
 export function SharePanel() {
+	return __NIMI_RESUME__ ? (
+		<PanelBody>
+			<NimiShareCopy />
+		</PanelBody>
+	) : (
+		<InstanceSharePanel />
+	);
+}
+
+function NimiShareCopy() {
+	const resume = useCurrentResume();
+	return <InstanceCopy key={resume.id} id={resume.id} />;
+}
+
+function InstanceSharePanel() {
 	useEffect(() => () => useSharePreviewStore.setState({ contactDetails: false }), []);
 	const [view, setView] = useState<ShareView>("share");
 	const setting = useShareSetting();

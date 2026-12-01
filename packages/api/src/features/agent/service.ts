@@ -26,7 +26,6 @@ import {
 import { and, asc, count, desc, eq, getColumns, gt, inArray, isNull, sql } from "drizzle-orm";
 import { aiModelForTask } from "@reactive-resume/ai/task-models";
 import { agentWebSources } from "@reactive-resume/ai/tools/agent-tool-contracts";
-import { supportsNativeWebSearch } from "@reactive-resume/ai/types";
 import { db } from "@reactive-resume/db/client";
 import * as schema from "@reactive-resume/db/schema";
 import { env } from "@reactive-resume/env/server";
@@ -35,7 +34,6 @@ import { aiOperationIds } from "@reactive-resume/schema/ai-usage";
 import { buildConversationTitle, generateId } from "@reactive-resume/utils/string";
 import { aiProvidersService } from "../ai-providers/service";
 import { assertAgentEnvironment } from "../ai/credentials";
-import { approvedAiProviderId } from "../ai/destination";
 import { extractDocxTextFromBytes, getAgentModel } from "../ai/service";
 import { createAiUsage, type AiUsage } from "../ai/usage";
 import { availableApplicationContext } from "../applications/access";
@@ -48,7 +46,6 @@ import { assertDocumentVersion } from "../documents/ownership";
 import { resumeService } from "../resume/service";
 import { getStorageService, inferContentType } from "../storage/service";
 import { webAccessService } from "../web-access/credentials";
-import { nativeSearch } from "../web-access/native-search";
 import { searchScope } from "../web-access/regions";
 import { readPage, searchWeb } from "../web-access/service";
 import { isRunAlive, monitorRunCancellation, requestRunCancellation } from "./cancellation";
@@ -1753,15 +1750,10 @@ export const agentService = {
 					throw new ORPCError("BAD_REQUEST", {
 						message: "Knowledge changed or isn't shared with this message. Send a new message to continue.",
 					});
-				const nativeSearchApproved =
-					input.nativeSearchFallback &&
-					approvedAiProviderId() === runnableProvider.id &&
-					supportsNativeWebSearch(runnableProvider);
+				if (input.nativeSearchFallback)
+					throw new ORPCError("BAD_REQUEST", { message: "Use your web search connection for searches." });
 				const connection = await webAccessService.resolve(input.userId);
-				// Only approved searches retry failed credentials; page reading keeps normal resolution.
-				const searchConnection =
-					connection ?? (nativeSearchApproved ? await webAccessService.resolve(input.userId, true) : null);
-				const search = webAccessService.canSearch(searchConnection !== null);
+				const search = webAccessService.canSearch(connection !== null);
 				const modelMessages = await convertToModelMessages(
 					replay.map((message) =>
 						toModelInputMessage(
@@ -1954,26 +1946,8 @@ export const agentService = {
 					jobCopy: loaded?.kind !== "resume" || !posting || loaded.applicationId === posting.applicationId,
 					knowledge,
 					connection,
-					searchConnection,
+					searchConnection: connection,
 					search,
-					...(nativeSearchApproved
-						? {
-								fallbackSearch: async (query: string, region: string | undefined, requestSignal: AbortSignal) => {
-									// Approved tool continuations can run before the next model's prepareStep.
-									await authorize();
-									return nativeSearch({
-										usage,
-										provider: runnableProvider.provider,
-										model: capableModel,
-										apiKey: runnableProvider.apiKey,
-										baseURL: runnableProvider.baseURL ?? "",
-										query,
-										region,
-										signal: requestSignal,
-									});
-								},
-							}
-						: {}),
 					signal: controller.signal,
 					provider: {
 						provider: runnableProvider.provider,
@@ -2098,7 +2072,7 @@ export const agentService = {
 									}
 								},
 								// The agent's onError has logged it; the reply carries only the app's wording.
-								onError: (error) => replyErrorMessage(error),
+								onError: replyErrorMessage,
 							})
 							.pipeThrough(
 								new TransformStream<UIMessageChunk, UIMessageChunk>({

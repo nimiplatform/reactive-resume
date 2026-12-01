@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useId } from "react";
 import { aiModelForTask } from "@reactive-resume/ai/task-models";
+import { isUsableAiProvider } from "@reactive-resume/ai/types";
 import { Badge } from "@reactive-resume/ui/components/badge";
 import { Button } from "@reactive-resume/ui/components/button";
 import {
@@ -227,7 +228,7 @@ export function ModelMenu({
 				{providers.map((item) => (
 					<DropdownMenuItem
 						key={item.id}
-						disabled={!item.enabled || item.testStatus !== "success"}
+						disabled={!isUsableAiProvider(item)}
 						className="min-h-14"
 						onClick={() => onChoose(item.id)}
 					>

@@ -1,0 +1,72 @@
+app_id: io.github.nimiplatform.reactive-resume
+display_name: Reactive Resume
+version: 6.1.2
+profile: standalone
+npm_package_name: reactive-resume
+cargo_package_name: reactive-resume-shell
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.reactive-resume
+package_author: Amruth Pillai
+submission_role: developer-submitted-input
+capability_contract_refs:
+  - text.generate
+  - audio.transcribe
+  - audio.synthesize
+required_standardized_feature_refs: []
+storage_policy:
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: "%APPDATA%/Reactive Resume/"
+      purpose: Resume database, uploaded files and workspace preferences on Windows
+      expected_size_band: Varies with documents, attachments and revision history
+    - path_pattern: ~/Library/Application Support/Reactive Resume/
+      purpose: Resume database, uploaded files and workspace preferences on macOS
+      expected_size_band: Varies with documents, attachments and revision history
+safety_profile:
+  ai:
+    direct_interaction: true
+    interaction_notice: present
+    outputs:
+      - export_visible_marking: absent
+        exposure: publishable
+        in_product_notice: absent
+        machine_readable_marking: absent
+        modality: text
+        publication_control: user-confirmed
+      - export_visible_marking: not-applicable
+        exposure: in-app-only
+        in_product_notice: absent
+        machine_readable_marking: absent
+        modality: audio
+        publication_control: not-applicable
+    risk_features: []
+    subject_notice: not-applicable
+  content_descriptors:
+    - unmoderated-shared-content
+  data_practices:
+    commercial_features: []
+    publisher_direct_external_network: true
+    sensitive_data_categories:
+      - contacts
+      - financial
+    telemetry: []
+    third_party_account: required
+    user_content_sharing: public
+  high_impact_decision_uses: []
+  intended_audience: general
+support_manifest:
+  diagnostics_bundle_fields:
+    - app_version
+    - runtime_status
+  redaction_rules:
+    - credentials
+  user_visible_issue_categories:
+    - startup
+    - runtime
+  escalation_path: README.md#support
+  kill_switch_visibility: visible
+  recovery_instructions: Restart the App from Nimi. If the problem persists, reinstall the current admitted release.
+review_inputs:
+  manifest: nimi.app.yaml
+  build_profile: .nimi/config/build-profile.yaml
+  scaffold_boundary: .nimi/contracts/scaffold-boundary.yaml
+admission_truth: platform-owned-after-review

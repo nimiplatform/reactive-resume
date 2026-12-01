@@ -1,3 +1,4 @@
+declare const __NIMI_RESUME__: boolean;
 declare const __APP_VERSION__: string;
 
 declare module "*.css";

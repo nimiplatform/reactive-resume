@@ -1,4 +1,4 @@
-import { createRouter } from "@tanstack/react-router";
+import { createRouter, type RouterHistory } from "@tanstack/react-router";
 import { followStageWrites } from "@reactive-resume/schema/applications/stage-baselines";
 import { ErrorScreen } from "./components/layout/error-screen";
 import { LoadingScreen } from "./components/layout/loading-screen";
@@ -15,7 +15,7 @@ import { routeTree } from "./routeTree.gen";
 // modes), the first load, and browsers without view-transition types swap instantly.
 const supportsTransitionTypes = globalThis.CSS?.supports?.("selector(:active-view-transition-type(a))") === true;
 
-export const getRouter = async () => {
+export const getRouter = async (history?: RouterHistory) => {
 	const queryClient = getQueryClient();
 	// A bulk move chosen while a single stage change is on its way starts from what that change saved.
 	followStageWrites(
@@ -31,6 +31,7 @@ export const getRouter = async () => {
 
 	const router = createRouter({
 		routeTree,
+		...(history ? { history } : {}),
 		scrollRestoration: true,
 		defaultStructuralSharing: true,
 		defaultViewTransition: supportsTransitionTypes && {

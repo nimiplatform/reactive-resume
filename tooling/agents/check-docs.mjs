@@ -68,8 +68,13 @@ function relativeLinks(markdown, doc) {
 
 for (const doc of docs) {
 	const markdown = readFileSync(join(root, doc), "utf8");
+	// nimi-coding verifies its canonical instructions, including optional authority paths.
+	const projectInstructions = markdown.replace(
+		/<!-- nimicoding:managed:agents:start -->[\s\S]*?<!-- nimicoding:managed:agents:end -->/g,
+		"",
+	);
 	const missing = new Set();
-	for (const path of [...candidatePaths(markdown), ...relativeLinks(markdown, doc)]) {
+	for (const path of [...candidatePaths(projectInstructions), ...relativeLinks(projectInstructions, doc)]) {
 		const found = existsSync(join(root, path)) || existsSync(join(root, dirname(doc), path));
 		if (!found && !GENERATED.has(path)) missing.add(path);
 	}

@@ -127,8 +127,7 @@ files).
   `packages/pdf/src/templates/<name>/`, previews under `apps/web/public/templates/` (command in `apps/web/DESIGN.md`).
 - **Public marketing route**: the TanStack route plus its server fallback and SEO in `apps/server/src/static/web.ts`;
   Vite's dev fallback hides production 404s.
-- **Mobile release**: one workflow, `.github/workflows/mobile-release.yml` (Fastlane in `tooling/mobile`, no EAS);
-  procedure in `.agents/docs/runbooks/mobile-releases.md`.
+- **Mobile build**: Fastlane lives in `tooling/mobile`. Mobile store publishing is retired in the Nimi fork.
 - **Career or workspace behaviour**: update the mapped user guides and screenshots; see "Keep product guides current"
   in `docs/contributing/career-platform.mdx`.
 
@@ -141,16 +140,26 @@ files).
 - `pnpm check` mutates files (translations, lint fixes, formatting); review its diff.
 - Lint and format rules live in `vite.config.ts`. A suppression names its rule and the reason.
 
-## Gotchas
+See the [local development notes](.agents/docs/README.md#local-development-notes) for database, storage, email and test setup.
 
-- `drizzle-kit` reads `DATABASE_URL` from the environment only; run it through the root `db:*` scripts.
-- Startup applies migrations and verifies the schema; `STRICT_SCHEMA_CHECK=true` makes drift fatal.
-- `.env.example` ships SeaweedFS S3 defaults: run SeaweedFS or set `STORAGE_BACKEND=local`.
-- Without SMTP no email is sent. Production logs only the recipient and subject; `pnpm dev` prints the full email,
-  links included.
-- Vercel module-loading failures: bundle CommonJS server dependencies through `bundledInteropPackages` in
-  `apps/server/vite.config.ts`; Vercel's service builder drops their pnpm links.
-- Playwright starts `node apps/server/dist/index.mjs` directly; build first, and keep that direct command.
-- Deployment smoke tests create and delete accounts; run them only against a dedicated test installation
-  (`docs/contributing/deployment-checks.mdx`).
-- CodeRabbit is not set up for automatic reviews; don't wait for it.
+<!-- nimicoding:managed:agents:start -->
+# Nimi Coding Managed Block
+
+- Canonical product authority lives under `.nimi/spec/**` (`*.authority.yaml` or `*.authority.md` only). Keep derived and local verification output under `.nimi/local/**`; it is never product authority.
+- Invoke the pinned project-local CLI as `pnpm exec nimicoding` from the repository root (never a global `nimicoding` binary in `PATH`). Routine implementation against settled contracts needs no authority call; query on demand when editing `.nimi/spec/**` or resolving an authority, ownership, static-dependency, or explicit-link question.
+- Before editing authority, running authority or code queries, or adding `@nimi-authority` markers, read `.nimi/methodology/authority-authoring.yaml` on demand for full commands, budgets, boundaries, and examples.
+- After editing `.nimi/spec/**`, run `pnpm exec nimicoding authority fmt` on each changed file, then `pnpm exec nimicoding authority check .nimi/spec` on the complete canonical root. Refused, missing, or incomplete results supply no usable context; pause only decisions that depend on them.
+<!-- nimicoding:managed:agents:end -->
+
+<!-- nimi-app:managed:start -->
+## Nimi App development
+
+- For auditing adaptation feasibility or cost, creating, adapting, upgrading or releasing this App, read [the lifecycle skill](.agents/skills/nimi-app-lifecycle/SKILL.md) and only the relevant scenario. Audit-only requests do not begin implementation; prior reports remain evidence-dependent.
+- For first integration or foundation wiring changes, use the selected app-tools package's generated reference for the same carrier and reuse its renderer, session, App Access, AIConfig and AI call wiring; Host/preload apply only to native Desktop, while Web uses official scoped login and its admitted HTTPS source. Follow the adaptation guide's baseline checks and reuse passing results for ordinary business edits.
+- Keep App-owned product behavior, Host code, business accounts and non-AI services with this repository. Use the SDK/Kit Local App carrier for Nimi AI, configuration, storage and session access.
+- Development may consume complete local npm tarballs through the supported explicit overrides and version matrix; public-release preflight uses registry resolutions. Do not substitute source-workspace or directory links.
+- App Tools owns its lifecycle skill, this block, managed workflow and declared engineering fields; preserve other instructions, product source and licenses. Existing adoption does not create fresh scaffold intent or lock.
+- Maintain root NIMI_APP.md for the App’s actual users: purpose, first steps, configuration, data handling, limitations and help. Keep engineering instructions and acceptance logs in README/developer documentation. metadata.readme and README fallback are not supported; sync never overwrites or recreates this App-owned introduction.
+- Product-operation guides apply to their specific business tasks; they do not replace the Nimi development boundary.
+- Reuse the user's confirmed scope and authorization. Report command checks separately from actual App journeys; unrun relevant paths remain NOT-VERIFIED.
+<!-- nimi-app:managed:end -->

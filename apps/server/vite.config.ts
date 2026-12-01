@@ -1,7 +1,7 @@
 import type { TsdownPlugin } from "vite-plus/pack";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite-plus";
 
@@ -63,7 +63,7 @@ const shouldBundle = (id: string) =>
 const shouldExternalizeThirdParty = (id: string) => {
 	if (shouldBundle(id)) return false;
 	// Subpath imports (`#…`) are resolved by the workspace package that declares them, so they're bundled with it.
-	if (id.startsWith("@/") || id.startsWith("#") || id.startsWith(".") || id.startsWith("/") || id.startsWith("\0"))
+	if (id.startsWith("@/") || id.startsWith("#") || id.startsWith(".") || isAbsolute(id) || id.startsWith("\0"))
 		return false;
 
 	return true;
@@ -112,6 +112,7 @@ export default defineConfig({
 	pack: {
 		entry: {
 			index: "src/index.ts",
+			nimi: "src/nimi.ts",
 			vercel: "src/vercel.ts",
 			"prepare-deployment": "src/prepare-deployment.ts",
 			"migrate-legacy-styles": "src/migrate-legacy-styles.ts",

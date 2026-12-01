@@ -2,7 +2,7 @@ import type { CareerSource } from "@reactive-resume/schema/career";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { aroundEach, afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -18,6 +18,7 @@ import {
 } from "@reactive-resume/schema/career";
 import { defaultResumeData } from "@reactive-resume/schema/resume/default";
 import { truncateCascade } from "../../test-database";
+import { testResumeRuntime } from "../../test-nimi-runtime";
 import { reviewedAnswers } from "./answers";
 
 const fixture = vi.hoisted(() => {
@@ -36,6 +37,8 @@ const fixture = vi.hoisted(() => {
 		packetRender: vi.fn(),
 	};
 });
+aroundEach((runTest) => testResumeRuntime().run(runTest));
+
 vi.mock("../documents/exports", async () => ({
 	...(await vi.importActual<typeof import("../documents/exports")>("../documents/exports")),
 	fileResponse: fixture.packetRender,

@@ -3,6 +3,7 @@ import { aiProviderSchema } from "@reactive-resume/ai/types";
 
 export const aiProviderResponseSchema = z.object({
 	managed: z.boolean(),
+	voiceModels: z.object({ transcription: z.array(z.string()), speech: z.array(z.string()) }).optional(),
 	id: z.string(),
 	label: z.string(),
 	provider: aiProviderSchema,

@@ -3,6 +3,7 @@ import type { AIProvider } from "./types";
 // New-provider suggestions only; never replace a saved or administrator-selected model.
 // Prefer current, cost-efficient general-purpose models with tool support.
 export const AI_PROVIDER_DEFAULT_MODELS: Record<AIProvider, string> = {
+	nimi: "",
 	openai: "gpt-6-luna",
 	anthropic: "claude-haiku-5-5",
 	gemini: "gemini-3.5-flash-lite",
@@ -22,6 +23,7 @@ export const AI_PROVIDER_DEFAULT_MODELS: Record<AIProvider, string> = {
 };
 
 export const AI_PROVIDER_DEFAULT_BASE_URLS: Record<AIProvider, string> = {
+	nimi: "",
 	openai: "https://api.openai.com/v1",
 	anthropic: "https://api.anthropic.com/v1",
 	gemini: "https://generativelanguage.googleapis.com/v1beta",
@@ -43,6 +45,7 @@ export const AI_PROVIDER_DEFAULT_BASE_URLS: Record<AIProvider, string> = {
 export type AIProviderSetupFields = { apiKey: string; model: string; baseURL: string };
 
 export const AI_PROVIDER_KEY_URLS: Record<AIProvider, string> = {
+	nimi: "",
 	openai: "https://platform.openai.com/api-keys",
 	anthropic: "https://platform.claude.com/settings/keys",
 	gemini: "https://aistudio.google.com/apikey",

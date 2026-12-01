@@ -1,6 +1,8 @@
 # Mobile release workflow
 
-`.github/workflows/mobile-release.yml` builds and uploads every release. It builds the app in `apps/mobile` on Blacksmith
+This runbook describes upstream publishing. The Nimi fork keeps the build tools and uses its own release workflows.
+
+[upstream mobile-release.yml](https://github.com/reactive-resume/reactive-resume/blob/a7a59fe56dc7131a076f0ef58276955347198fc2/.github/workflows/mobile-release.yml) builds and uploads every release. It builds the app in `apps/mobile` on Blacksmith
 runners (Linux for Android, Apple Silicon macOS for iOS): Expo Prebuild generates fresh native projects, Gradle and
 Xcode compile them, and Fastlane (`tooling/mobile/fastlane/Fastfile`) signs and uploads them. There is no EAS Build,
 EAS Submit or EAS Update, no `eas.json` and no `EXPO_TOKEN`. How a change reaches users:
@@ -40,7 +42,7 @@ are done by hand in the store consoles from a tested internal build.
 
 ## Android APK mirror
 
-`.github/workflows/mobile-android-apk.yml` polls daily at 03:07 UTC (and on dispatch) on a free hosted runner. Lane
+[upstream mobile-android-apk.yml](https://github.com/reactive-resume/reactive-resume/blob/a7a59fe56dc7131a076f0ef58276955347198fc2/.github/workflows/mobile-android-apk.yml) polls daily at 03:07 UTC (and on dispatch) on a free hosted runner. Lane
 `android production_release` reads the newest Play production release with status `completed` or `inProgress`; when
 GitHub has no release `android-<versionCode>` yet, lane `android universal_apk` downloads the universal APK Play
 generated from that bundle and the workflow publishes it, tagged at the commit Mobile release built it from (found

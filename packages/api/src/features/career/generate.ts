@@ -5,6 +5,7 @@ import z from "zod";
 import { careerWorkspaceSchema, savedItemDataSchema } from "@reactive-resume/schema/career";
 import { aiProvidersService } from "../ai-providers/service";
 import { generateJson } from "../ai/application-generation";
+import { ResumeSelectionChanged } from "../ai/runtime";
 import { getModel } from "../ai/service";
 import { createAiUsage } from "../ai/usage";
 import { careerService, hasFitEvidence } from "./service";
@@ -145,9 +146,10 @@ export async function generateCareer(input: GenerateInput) {
 	if (!provider)
 		throw new ORPCError("PRECONDITION_FAILED", { message: "Connect an AI provider in Settings to use the coach." });
 	if (input.jobId && (provider.id !== input.providerId || provider.recipientVersion !== input.providerVersion))
-		throw new ORPCError("CONFLICT", {
-			message: "The scheduled AI connection changed. Review and enable the schedule again.",
-		});
+		throw new ResumeSelectionChanged(
+			"CONFLICT",
+			"The scheduled AI connection changed. Review and enable the schedule again.",
+		);
 	const usage = createAiUsage(input.userId, task.task, provider, (reader) => assertCurrent(reader));
 	const model = getModel({
 		usage,

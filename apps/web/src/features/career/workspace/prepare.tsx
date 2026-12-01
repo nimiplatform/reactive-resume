@@ -8,6 +8,7 @@ import { Trans } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { useId, useState } from "react";
+import { isUsableAiProvider } from "@reactive-resume/ai/types";
 import { firstFutureLead, PREPARE_LEADS } from "@reactive-resume/schema/career-schedule";
 import { Button, buttonVariants } from "@reactive-resume/ui/components/button";
 import { Checkbox } from "@reactive-resume/ui/components/checkbox";
@@ -638,9 +639,7 @@ function RefreshSwitch({ application, interview }: RefreshSwitchProps) {
 	const next = firstFutureLead(new Date(interview.at), timeZone, now);
 	const lead = schedule?.lead ?? next?.lead ?? PREPARE_LEADS[0];
 	// The schedule's own connection while it's switched on and tested; otherwise the default, as the run itself does.
-	const own = providers?.find(
-		(item) => item.id === schedule?.aiProviderId && item.enabled && item.testStatus === "success",
-	);
+	const own = providers?.find((item) => item.id === schedule?.aiProviderId && isUsableAiProvider(item));
 	const providerId = own?.id ?? provider?.id ?? null;
 	const providerLabel = own?.label ?? provider?.label ?? "";
 	const runAt = schedule?.nextRunAt ?? next?.runAt ?? null;

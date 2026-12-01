@@ -6,6 +6,7 @@ import { plural, t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { isUsableAiProvider } from "@reactive-resume/ai/types";
 import { reviewImport, withLeftoverSection, withLinkTargets } from "@reactive-resume/import/review";
 import { toast } from "@reactive-resume/ui/components/toast";
 import { localeSchema } from "@reactive-resume/utils/locale";
@@ -143,7 +144,7 @@ export function useResumeImport({ initialFile, openLetter, applicationId, locale
 			if (chosen === "ai" && (kind === "docx" || kind === "pdf") && providerState.isUnavailable) {
 				try {
 					const providers = await queryClient.fetchQuery({ ...orpc.aiProviders.list.queryOptions(), staleTime: 0 });
-					aiAvailable = providers.some((provider) => provider.enabled && provider.testStatus === "success");
+					aiAvailable = providers.some((provider) => isUsableAiProvider(provider));
 				} catch {
 					// PDFs have a browser-only reader; a connection outage must not block that local path.
 					if (kind !== "pdf")

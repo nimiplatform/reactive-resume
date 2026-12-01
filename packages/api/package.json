@@ -25,7 +25,8 @@
 		"./dto/cover-letter": "./src/dto/cover-letter.ts",
 		"./pagination": "./src/pagination.ts",
 		"./features/mcp/transport": "./src/features/mcp/transport.ts",
-		"./features/career/jobs": "./src/features/career/jobs.ts"
+		"./features/career/jobs": "./src/features/career/jobs.ts",
+		"./features/ai/runtime": "./src/features/ai/runtime.ts"
 	},
 	"scripts": {
 		"typecheck": "tsrs --noEmit",
@@ -82,7 +83,11 @@
 		"ts-pattern": "catalog:",
 		"zod": "catalog:",
 		"mdast-util-from-markdown": "catalog:",
-		"htmlparser2": "catalog:"
+		"htmlparser2": "catalog:",
+		"@nimiplatform/sdk-adapter-vercel-ai": "0.8.0-rc.6",
+		"@nimiplatform/sdk": "^0.24.0-rc.14",
+		"@nimiplatform/kit": "^0.24.0-rc.23",
+		"word-extractor": "1.0.4"
 	},
 	"devDependencies": {
 		"@reactive-resume/config": "workspace:*",
@@ -92,6 +97,7 @@
 		"pg": "catalog:",
 		"tsrs": "catalog:",
 		"typescript": "catalog:",
-		"vite-plus": "catalog:"
+		"vite-plus": "catalog:",
+		"@types/word-extractor": "1.0.6"
 	}
 }

@@ -4,7 +4,6 @@ import type { AiAction } from "@reactive-resume/schema/ai-usage";
 import { ORPCError } from "@orpc/client";
 import z from "zod";
 import { aiModelForTask } from "@reactive-resume/ai/task-models";
-import { supportsNativeWebSearch } from "@reactive-resume/ai/types";
 import { buildMarkdown } from "@reactive-resume/resume/markdown";
 import { aiOperationIdsSchema, aiUsageSummarySchema } from "@reactive-resume/schema/ai-usage";
 import { postingSourceSchema } from "@reactive-resume/schema/applications/data";
@@ -24,7 +23,6 @@ import { coverLetterService } from "../cover-letters/service";
 import { assertDocumentVersion } from "../documents/ownership";
 import { resumeService } from "../resume/service";
 import { webAccessService } from "../web-access/credentials";
-import { nativeSearch } from "../web-access/native-search";
 import { searchScope } from "../web-access/regions";
 import {
 	fetchJobPosting,
@@ -170,15 +168,13 @@ export const aiRouter = {
 				(context.reqHeaders.get("x-ai-native-search") !== "1" || approvedAiProviderId() !== input.aiProviderId)
 			)
 				throw new ORPCError("FORBIDDEN", { message: "Approve the AI search destination before retrying." });
-			const provider = input.aiProviderId
-				? await aiProvidersService.getRunnableById({ id: input.aiProviderId, userId: context.user.id })
-				: null;
-			if (provider && !supportsNativeWebSearch(provider))
-				throw new ORPCError("BAD_REQUEST", { message: "This connection doesn't support native web search." });
-			const usage = provider ? createAiUsage(context.user.id, "web-search", provider) : null;
+			if (input.aiProviderId)
+				throw new ORPCError("BAD_REQUEST", {
+					message: "Choose a web search connection in Settings to search for jobs.",
+				});
 			const [connection, scope] = await Promise.all([
 				// An explicit search retry may test saved credentials already marked invalid.
-				webAccessService.resolve(context.user.id, provider !== null),
+				webAccessService.resolve(context.user.id),
 				searchScope(context.user.id, context.reqHeaders.get("x-client-timezone") ?? undefined),
 			]);
 			if (!webAccessService.canSearch(connection !== null)) throw new ORPCError("SEARCH_UNAVAILABLE", { status: 503 });
@@ -189,20 +185,6 @@ export const aiRouter = {
 					signal,
 					...scope,
 					locale: context.locale,
-					...(provider && usage
-						? {
-								fallbackSearch: async (query: string, region: string | undefined, requestSignal: AbortSignal) => {
-									await aiProvidersService.authorize({ userId: context.user.id, id: provider.id });
-									return nativeSearch({
-										...provider,
-										usage,
-										query,
-										region,
-										signal: requestSignal,
-									});
-								},
-							}
-						: {}),
 				});
 			} catch (error) {
 				signal?.throwIfAborted();

@@ -5,6 +5,7 @@ export type AIModelSuggestion = { id: string; name: string; recommendation?: "ev
 // Reviewed against https://models.dev/api.json on 2026-11-02; only general-purpose text/tool models.
 // shortcut: curated suggestions can lag provider availability; refresh when changing provider defaults.
 const AI_PROVIDER_MODEL_SUGGESTIONS: Record<AIProvider, readonly AIModelSuggestion[]> = {
+	nimi: [],
 	openai: [
 		{
 			id: "gpt-6-luna",

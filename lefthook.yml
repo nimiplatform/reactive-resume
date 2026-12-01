@@ -27,6 +27,12 @@ pre-commit:
       # Paths named in AGENTS.md and .agents/docs must exist, so renames update the docs in the same commit.
       run: node tooling/agents/check-docs.mjs
     - name: lint and format
+      # These exact projections are checked by nimi-app and nimi-coding.
+      exclude:
+        - ".github/workflows/nimi-*.yml"
+        - ".nimi/**"
+        - ".agents/skills/nimi-app-lifecycle/**"
+        - "AGENTS.md"
       # Keep fixes and formatting sequential, then fail on any remaining diagnostics.
       glob: "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json,jsonc,css,scss,less,md,mdx,yml,yaml,html,toml,graphql}"
       run: |

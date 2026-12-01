@@ -7,7 +7,7 @@ source_tag="sha-${COMMIT_SHA:?}"
 images=()
 while IFS= read -r image; do
   images+=("$image")
-done < <(jq -r '.tags | map(split(":")[0]) | unique[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+done < <(jq -br '.tags | map(split(":")[0]) | unique[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
 digests=()
 deadline=$((SECONDS + 2100))
 
@@ -16,7 +16,7 @@ deadline=$((SECONDS + 2100))
 for image in "${images[@]}"; do
   digest=""
   for ((attempt = 1; attempt <= 71; attempt++)); do
-    if digest=$(docker buildx imagetools inspect "$image:$source_tag" --format '{{json .Manifest.Digest}}' | jq -er .); then
+    if digest=$(docker buildx imagetools inspect "$image:$source_tag" --format '{{json .Manifest.Digest}}' | jq -ber .); then
       break
     fi
     if ((attempt == 71 || SECONDS >= deadline)); then
@@ -39,14 +39,14 @@ for index in "${!images[@]}"; do
   tags=()
   while IFS= read -r tag; do
     tags+=("$tag")
-  done < <(jq -r --arg image "$image" '.tags[] | select(startswith($image + ":"))' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+  done < <(jq -br --arg image "$image" '.tags[] | select(startswith($image + ":"))' <<< "$DOCKER_METADATA_OUTPUT_JSON")
   args=()
   for tag in "${tags[@]}"; do
     args+=(--tag "$tag")
   done
   docker buildx imagetools create "${args[@]}" "$image@$digest"
   for tag in "${tags[@]}"; do
-    promoted=$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest.Digest}}' | jq -er .)
+    promoted=$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest.Digest}}' | jq -ber .)
     if [[ "$promoted" != "$digest" ]]; then
       echo "::error::Digest changed while promoting $tag: expected $digest, got $promoted"
       exit 1

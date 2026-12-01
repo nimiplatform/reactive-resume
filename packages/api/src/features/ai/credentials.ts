@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { ORPCError } from "@orpc/client";
 import { env } from "@reactive-resume/env/server";
+import { resumeRuntime } from "./runtime";
 
 const CIPHER = "aes-256-gcm";
 const CREDENTIAL_VERSION = "v1";
@@ -96,5 +97,5 @@ export function assertCredentialEncryptionConfigured() {
 // Personal keys need ENCRYPTION_SECRET; server AI uses environment credentials. Redis is optional: replies survive a reload
 // and Stop reaches a run on another server; without it, both work within one server.
 export function assertAgentEnvironment() {
-	if (!isCredentialEncryptionConfigured() && !env.AI_PROVIDER) throw new Error("AGENT_ENVIRONMENT_UNAVAILABLE");
+	resumeRuntime();
 }

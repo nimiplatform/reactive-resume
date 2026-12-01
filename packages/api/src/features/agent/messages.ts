@@ -4,6 +4,7 @@ import { workspaceTabSchema } from "@reactive-resume/schema/career";
 import { protectedProcedure } from "../../context";
 import { uiMessageSchema } from "../../dto/agent";
 import { aiRequestRateLimit } from "../../middleware/rate-limit";
+import { checkedReplyEvents } from "./reply-errors";
 import { mapAgentEnvironmentError } from "./routing";
 import { agentService } from "./service";
 
@@ -60,16 +61,18 @@ export const messagesRouter = {
 		.use(aiRequestRateLimit)
 		.use(mapAgentEnvironmentError)
 		.output(eventIterator(z.string()))
-		.handler(({ context, input }) =>
-			agentService.messages.send({
-				userId: context.user.id,
-				nativeSearchFallback: context.reqHeaders.get("x-ai-native-search") === "1",
-				deviceTimeZone: context.reqHeaders.get("x-client-timezone") ?? undefined,
-				threadId: input.threadId,
-				message: input.message,
-				...(input.attachmentIds ? { attachmentIds: input.attachmentIds } : {}),
-				...(input.context ? { context: input.context } : {}),
-			}),
+		.handler(async ({ context, input }) =>
+			checkedReplyEvents(
+				await agentService.messages.send({
+					userId: context.user.id,
+					nativeSearchFallback: context.reqHeaders.get("x-ai-native-search") === "1",
+					deviceTimeZone: context.reqHeaders.get("x-client-timezone") ?? undefined,
+					threadId: input.threadId,
+					message: input.message,
+					...(input.attachmentIds ? { attachmentIds: input.attachmentIds } : {}),
+					...(input.context ? { context: input.context } : {}),
+				}),
+			),
 		),
 
 	stop: protectedProcedure

@@ -36,6 +36,30 @@ export function createAiUsage(
 	};
 }
 
+export async function recordInferenceAttempt(
+	usage: AiUsage,
+	provider: AIProvider,
+	model: string,
+	signal?: AbortSignal | null,
+) {
+	await db.transaction(async (tx) => {
+		await lockUser(tx, usage.userId);
+		await usage.check?.(tx);
+		await assertProviderAvailable({ id: usage.providerId, userId: usage.userId }, tx, usage.action === "provider-test");
+		signal?.throwIfAborted();
+		// Reserve before I/O so failed/cancelled attempts survive. A crash here can leave delivery unknown.
+		await tx.insert(aiRequest).values({
+			userId: usage.userId,
+			operationId: usage.operationId,
+			action: usage.action,
+			providerId: usage.providerId,
+			label: usage.label,
+			provider,
+			model,
+		});
+	});
+}
+
 /** Each SDK retry/tool step enters here once; consuming or replaying a stream never does. */
 export function aiUsageTransport(usage: AiUsage, provider: AIProvider, model: string): { fetch: typeof fetch } {
 	const transport = aiTransport().fetch ?? fetch;
@@ -43,26 +67,7 @@ export function aiUsageTransport(usage: AiUsage, provider: AIProvider, model: st
 		fetch: async (input, init) => {
 			const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
 			signal?.throwIfAborted();
-			await db.transaction(async (tx) => {
-				await lockUser(tx, usage.userId);
-				await usage.check?.(tx);
-				await assertProviderAvailable(
-					{ id: usage.providerId, userId: usage.userId },
-					tx,
-					usage.action === "provider-test",
-				);
-				signal?.throwIfAborted();
-				// Reserve before I/O so failed/cancelled attempts survive. A crash here can leave delivery unknown.
-				await tx.insert(aiRequest).values({
-					userId: usage.userId,
-					operationId: usage.operationId,
-					action: usage.action,
-					providerId: usage.providerId,
-					label: usage.label,
-					provider,
-					model,
-				});
-			});
+			await recordInferenceAttempt(usage, provider, model, signal);
 			return transport(input, init);
 		},
 	};

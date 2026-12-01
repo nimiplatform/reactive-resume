@@ -1,6 +1,7 @@
 import { publicProcedure } from "../../context";
 import { crudRouter } from "./crud";
 import { updatesRouter } from "./event-router";
+import { sendToInstance } from "./publish-copy";
 import { getRootResume } from "./root";
 import { ownerViewer, sharingRouter } from "./sharing";
 import { resumeStatisticsRouter } from "./statistics";
@@ -8,6 +9,7 @@ import { tagsRouter } from "./tags";
 import { versionsRouter } from "./versions";
 
 export const resumeRouter = {
+	sendToInstance,
 	getRoot: publicProcedure
 		.route({ tags: ["Internal"] })
 		.handler(({ context }) => getRootResume({ requestHeaders: context.reqHeaders, ...ownerViewer(context) })),

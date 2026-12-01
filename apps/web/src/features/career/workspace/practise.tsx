@@ -439,8 +439,14 @@ function Session({
 	);
 
 	const browserDictation = voice.settings.transcribe.providerId === BROWSER;
-	const canHear = !connection.isUnavailable && (voice.settings.speak.providerId !== BROWSER || canSpeakAloud());
-	const canTalk = !connection.isUnavailable && (!browserDictation || canDictate());
+	const canHear =
+		!connection.isUnavailable &&
+		voice.settings.speak.providerId !== UNCONFIGURED &&
+		(voice.settings.speak.providerId !== BROWSER || canSpeakAloud());
+	const canTalk =
+		!connection.isUnavailable &&
+		voice.settings.transcribe.providerId !== UNCONFIGURED &&
+		(!browserDictation || canDictate());
 	const busy = step.name === "starting" || step.name === "recording" || step.name === "transcribing";
 	const showFeedback = feedback !== null && feedback.answer === answer;
 	// Asking again for the same words would only save a duplicate attempt.
@@ -693,10 +699,14 @@ function Session({
 					<AiProviderLoadState state={connection} />
 				) : !canTalk ? (
 					<p className="rounded-lg bg-sunken px-3.5 py-3 text-[13px] leading-[19px] text-ink-2">
-						<Trans>
-							This browser can't take dictation, and none of your AI connections can transcribe speech (OpenAI, Google
-							Gemini, Mistral, xAI, Groq or Vercel AI Gateway can). <SetUpAi />, or type your answer.
-						</Trans>
+						{__NIMI_RESUME__ ? (
+							<Trans>Choose a transcription model in Nimi model settings, or type your answer.</Trans>
+						) : (
+							<Trans>
+								This browser can't take dictation, and none of your AI connections can transcribe speech (OpenAI, Google
+								Gemini, Mistral, xAI, Groq or Vercel AI Gateway can). <SetUpAi />, or type your answer.
+							</Trans>
+						)}
 					</p>
 				) : spoken ? (
 					<>
@@ -1096,6 +1106,7 @@ function HearIt({ text, voice }: { text: string; voice: VoiceSettings }) {
 
 /** The browser's own speech, used when no connection offers a speech model. */
 const BROWSER = "browser";
+const UNCONFIGURED = "unconfigured";
 const VOICE_KEY = "career-voice-settings";
 type StoredVoice = {
 	transcribeWith?: string;
@@ -1115,7 +1126,9 @@ function useVoiceSettings() {
 	const providerState = useHasUsableAiProvider();
 	const { usableProviders } = providerState;
 	const capable = (kind: VoiceKind) =>
-		usableProviders.filter((provider) => (AI_VOICE_MODELS[provider.provider]?.[kind].length ?? 0) > 0);
+		usableProviders.filter(
+			(provider) => ((provider.voiceModels ?? AI_VOICE_MODELS[provider.provider])?.[kind].length ?? 0) > 0,
+		);
 	const transcribers = capable("transcription");
 	const readers = capable("speech");
 	const [stored, setStored] = useState<StoredVoice>(() => {
@@ -1140,9 +1153,11 @@ function useVoiceSettings() {
 		id: string | undefined,
 		model: string | undefined,
 	): VoiceChoice => {
-		const provider = list.find((item) => item.id === id) ?? (id === BROWSER ? undefined : list[0]);
+		const provider = list.find((item) => item.id === id) ?? (id === BROWSER && !__NIMI_RESUME__ ? undefined : list[0]);
+		if (!provider && __NIMI_RESUME__)
+			return { providerId: UNCONFIGURED, label: t`Choose a model in Nimi model settings.`, model: "", models: [] };
 		if (!provider) return { providerId: BROWSER, label: t`Your browser`, model: "", models: [] };
-		const models = AI_VOICE_MODELS[provider.provider]?.[kind] ?? [];
+		const models = (provider.voiceModels ?? AI_VOICE_MODELS[provider.provider])?.[kind] ?? [];
 		return {
 			providerId: provider.id,
 			label: provider.label,
@@ -1170,6 +1185,12 @@ function VoiceSettingsPanel({ voice, audio, disabled }: VoiceSettingsPanelProps)
 	const { settings, update, transcribers, readers } = voice;
 	const browserTranscribes = settings.transcribe.providerId === BROWSER;
 	if (voice.providerState.isUnavailable) return null;
+	if (__NIMI_RESUME__ && !transcribers.length && !readers.length)
+		return (
+			<p>
+				<Trans>Choose a transcription or speech model in Nimi model settings to use voice practice.</Trans>
+			</p>
+		);
 	// Nothing to choose: no connection offers speech, so the browser does both. Two quiet lines say so (N7).
 	if (transcribers.length === 0 && readers.length === 0)
 		return (
@@ -1197,7 +1218,7 @@ function VoiceSettingsPanel({ voice, audio, disabled }: VoiceSettingsPanelProps)
 							label={t`Transcribe answers with`}
 							choice={settings.transcribe}
 							connections={transcribers}
-							browser={canDictate()}
+							browser={!__NIMI_RESUME__ && canDictate()}
 							disabled={disabled}
 							onChange={(transcribeWith, transcribeModel) => update({ transcribeWith, transcribeModel })}
 						/>
@@ -1206,7 +1227,7 @@ function VoiceSettingsPanel({ voice, audio, disabled }: VoiceSettingsPanelProps)
 							label={t`Read questions with`}
 							choice={settings.speak}
 							connections={readers}
-							browser={canSpeakAloud()}
+							browser={!__NIMI_RESUME__ && canSpeakAloud()}
 							disabled={false}
 							onChange={(speakWith, speakModel) => update({ speakWith, speakModel })}
 						/>
@@ -1237,10 +1258,17 @@ function VoiceSettingsPanel({ voice, audio, disabled }: VoiceSettingsPanelProps)
 						</div>
 					)}
 					<p className="text-xs leading-[17px] text-ink-3">
-						<Trans>
-							A connection bills speech separately and may use tokens on your account. Your browser's speech is free,
-							but its maker may process the audio. The server keeps transcripts, never recordings.
-						</Trans>
+						{__NIMI_RESUME__ ? (
+							<Trans>
+								Nimi uses your selected model for voice practice. Your account saves the transcript. The recording stays
+								on this device unless you send it for transcription.
+							</Trans>
+						) : (
+							<Trans>
+								A connection bills speech separately and may use tokens on your account. Your browser's speech is free,
+								but its maker may process the audio. The server keeps transcripts, never recordings.
+							</Trans>
+						)}
 					</p>
 				</div>
 			</CollapseRow>
@@ -1275,6 +1303,7 @@ function VoiceSelect({ id, label, choice, connections, browser, disabled, onChan
 						{provider.label}
 					</option>
 				))}
+				{choice.providerId === UNCONFIGURED && <option value={UNCONFIGURED}>{choice.label}</option>}
 				{(browser || choice.providerId === BROWSER) && <option value={BROWSER}>{t`Your browser`}</option>}
 			</NativeSelect>
 			{choice.models.length > 1 && (

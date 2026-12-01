@@ -16,7 +16,7 @@
 	"engines": {
 		"node": "26.x"
 	},
-	"packageManager": "pnpm@12.23.0",
+	"packageManager": "pnpm@10.34.7",
 	"workspaces": [
 		"apps/*",
 		"packages/*",
@@ -40,8 +40,8 @@
 		"lingui:extract": "turbo run lingui:extract --filter=web && turbo run lingui:extract --filter=mobile && pnpm pdf:translations",
 		"lingui:check": "pnpm --filter web exec lingui check sync --clean --overwrite && pnpm --filter mobile exec lingui check sync --clean",
 		"locales:diff": "node tooling/locales/catalog-diff.mjs",
-		"dev": "dotenvx run --ignore=MISSING_ENV_FILE -f .env.local -- turbo run dev",
-		"dev:web": "dotenvx run --ignore=MISSING_ENV_FILE -f .env.local -- turbo run dev --filter=web",
+		"dev": "nimi-app dev --shell electron",
+		"dev:web": "nimi-app dev --platform web",
 		"dev:mobile": "pnpm --filter mobile start",
 		"knip": "knip",
 		"start": "node apps/server/dist/index.mjs",
@@ -60,16 +60,33 @@
 		"format": "vp fmt --write",
 		"format:check": "vp fmt --check",
 		"test:cloudflare": "node tooling/cloudflare/smoke.mjs",
-		"fonts:mirror": "pnpm --filter @reactive-resume/tooling exec tsx fonts/mirror.ts"
+		"fonts:mirror": "pnpm --filter @reactive-resume/tooling exec tsx fonts/mirror.ts",
+		"dev:upstream": "dotenvx run --ignore=MISSING_ENV_FILE -f .env.local -- turbo run dev",
+		"dev:upstream:web": "dotenvx run --ignore=MISSING_ENV_FILE -f .env.local -- turbo run dev --filter=web",
+		"dev:renderer": "pnpm --filter web run dev:nimi",
+		"dev:web-renderer": "pnpm --filter web run dev:nimi-web",
+		"build:web:release": "pnpm pdf:translations && pnpm --filter web run build:nimi-web",
+		"build:electron": "pnpm run typecheck:electron && pnpm --filter server build && node scripts/build-electron.mjs",
+		"build:electron:production": "pnpm pdf:translations && pnpm --filter web run build:nimi && pnpm --filter server build && pnpm run build:electron && node scripts/package-electron-production.mjs",
+		"postinstall": "install-electron --no",
+		"pack": "nimi-app pack",
+		"dev:shell": "nimi-app dev",
+		"dev:electron": "nimi-app dev --shell electron",
+		"sync": "nimi-app sync",
+		"test:app": "node scripts/test-app.mjs",
+		"typecheck:electron": "tsc -p tsconfig.electron.json"
 	},
 	"devDependencies": {
 		"@commitlint/cli": "^21.3.0",
 		"@commitlint/config-conventional": "^21.3.0",
 		"@dotenvx/dotenvx": "^2.38.2",
+		"@electron/packager": "^20.3.0",
+		"@nimiplatform/app-tools": "^0.16.0-rc.30",
+		"@nimiplatform/nimi-coding": "0.7.1",
 		"@playwright/test": "^1.65.1",
 		"@reactive-resume/config": "workspace:*",
 		"@reactive-resume/schema": "workspace:*",
-		"@reactive-resume/utils": "catalog:",
+		"@reactive-resume/utils": "workspace:*",
 		"@shadcn/lint": "^0.2.5",
 		"@testing-library/jest-dom": "^8.0.0",
 		"@testing-library/react": "^16.3.3",
@@ -77,17 +94,31 @@
 		"@types/node": "catalog:",
 		"@types/pg": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
+		"electron": "^45.4.1",
+		"esbuild": "^0.28.2",
 		"fflate": "catalog:",
 		"happy-dom": "^21.0.4",
 		"knip": "^6.49.0",
 		"lefthook": "^2.2.4",
 		"pg": "catalog:",
+		"pngjs": "^7.0.0",
 		"react": "catalog:",
 		"react-dom": "19.3.1",
 		"turbo": "^2.11.13",
 		"typescript": "catalog:",
 		"vite-plus": "catalog:",
 		"vitest": "catalog:",
-		"wrangler": "catalog:"
+		"wrangler": "catalog:",
+		"yaml": "^2.9.1",
+		"vite": "catalog:"
+	},
+	"main": "dist-electron/main.js",
+	"dependencies": {
+		"@nimiplatform/kit": "^0.24.0-rc.23",
+		"@nimiplatform/sdk": "^0.24.0-rc.14"
+	},
+	"optionalDependencies": {
+		"@embedded-postgres/windows-x64": "catalog:",
+		"@embedded-postgres/darwin-arm64": "catalog:"
 	}
 }

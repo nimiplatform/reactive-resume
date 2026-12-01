@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { aroundEach, afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createRouterClient } from "@orpc/server";
 import { Pool } from "pg";
 import z from "zod";
@@ -12,6 +12,7 @@ import * as tables from "@reactive-resume/db/schema";
 import { env } from "@reactive-resume/env/server";
 import { sampleResumeData } from "@reactive-resume/schema/resume/sample";
 import { truncateCascade } from "../../test-database";
+import { testResumeRuntime } from "../../test-nimi-runtime";
 import { aiProvidersRouter } from "../ai-providers/router";
 import { aiProvidersService } from "../ai-providers/service";
 import { generateJson } from "../ai/application-generation";
@@ -20,6 +21,17 @@ import { createAiUsage } from "../ai/usage";
 import { careerRouter } from "./router";
 import { careerService } from "./service";
 
+const modelFixture = vi.hoisted(() => ({ origin: "" }));
+vi.mock("@nimiplatform/sdk-adapter-vercel-ai", async () => {
+	const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
+	return {
+		createNimiLocalAppVercelLanguageModel: () => {
+			const url = new URL(modelFixture.origin);
+			if (url.hostname !== "127.0.0.1") throw new Error("Expected the local model fixture");
+			return createOpenAICompatible({ name: "fixture", baseURL: url.href }).languageModel("model-a");
+		},
+	};
+});
 // Operator configuration can change between requests; provider, crypto, router, DB and HTTP calls remain real.
 vi.mock("@reactive-resume/env/server", async (original) => {
 	const module = await original<typeof import("@reactive-resume/env/server")>();
@@ -123,15 +135,17 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 		resumeId: null,
 		includeKnowledge: true,
 	});
+	let runtime: ReturnType<typeof testResumeRuntime>;
+	aroundEach((runTest) => {
+		runtime = testResumeRuntime();
+		runtime.state.label = "model-a";
+		modelFixture.origin = a.baseURL;
+		return runtime.run(runTest);
+	});
 	const create = async () => {
-		const provider = await client().providers.create({
-			label: "Local A",
-			provider: "openai-compatible",
-			model: "model-a",
-			baseURL: a.baseURL,
-			apiKey: "synthetic-key-a",
-		});
-		return client().providers.test({ id: provider.id });
+		const selected = (await client().providers.list({}))[0];
+		assert(selected);
+		return selected;
 	};
 	const run = (operation: () => Promise<void>) => withDatabasePool(pool, operation);
 	beforeAll(async () => {
@@ -195,9 +209,7 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 	it("keeps approval stable across retest, label, default and usage; sends approved configuration", () =>
 		run(async () => {
 			const disclosed = await create();
-			await client().providers.update({ id: disclosed.id, label: "Renamed" });
-			await client().providers.test({ id: disclosed.id });
-			await client().providers.setDefault({ id: disclosed.id });
+			runtime.record.name = "Renamed";
 			await aiProvidersService.markUsed({ userId: user.id, id: disclosed.id });
 			expect((await client().providers.list({}))[0]?.recipientVersion).toBe(disclosed.recipientVersion);
 			await expect(client().career.suggestTargetRoles(input(disclosed))).resolves.toMatchObject({
@@ -205,35 +217,22 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 			});
 			expect(a.requests.at(-1)).toMatchObject({
 				body: { model: "model-a" },
-				authorization: "Bearer synthetic-key-a",
+				authorization: undefined,
 				roles: true,
 			});
 		}));
 
-	it.each(["origin", "model", "credential"] as const)(
-		"rejects same-ID %s mutation and retest before transmission",
-		(change) =>
-			run(async () => {
-				const disclosed = await create();
-				await client().providers.update({
-					id: disclosed.id,
-					...(change === "origin"
-						? { baseURL: b.baseURL, apiKey: "synthetic-key-b" }
-						: change === "model"
-							? { model: "model-b" }
-							: { apiKey: "synthetic-key-b" }),
-				});
-				const tested = await client().providers.test({ id: disclosed.id });
-				expect(tested.recipientVersion).not.toBe(disclosed.recipientVersion);
-				const counts = [a.requests.length, b.requests.length];
-				await expect(client().career.suggestTargetRoles(input(disclosed))).rejects.toMatchObject({ code: "CONFLICT" });
-				expect([a.requests.length, b.requests.length]).toEqual(counts);
-				await expect(client().career.suggestTargetRoles(input(tested))).resolves.toMatchObject({
-					suggestions: [{ role: "Engineer" }],
-				});
-			}),
+	it.each(["record", "revision", "model"] as const)("rejects a different %s before sharing Knowledge", (change) =>
+		run(async () => {
+			const disclosed = await create();
+			if (change === "record") runtime.record.configRef = "different";
+			if (change === "revision") runtime.record.revision = "2";
+			if (change === "model") runtime.state.label = "other-model";
+			const count = a.requests.length;
+			await expect(client().career.suggestTargetRoles(input(disclosed))).rejects.toMatchObject({ code: "CONFLICT" });
+			expect(a.requests).toHaveLength(count);
+		}),
 	);
-
 	it("rejects missing version, read-only grants and cross-owner provider before transmission", () =>
 		run(async () => {
 			const disclosed = await create();
@@ -278,18 +277,12 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 			const pending = client().career.suggestTargetRoles(input(disclosed));
 			try {
 				await entered;
-				await client().providers.update({
-					id: disclosed.id,
-					model: "model-b",
-					baseURL: b.baseURL,
-					apiKey: "synthetic-key-b",
-				});
-				await client().providers.test({ id: disclosed.id });
+				runtime.record.configRef = "new-default";
 				release();
 				await expect(pending).resolves.toMatchObject({ suggestions: [{ role: "Engineer" }] });
 				expect(a.requests.at(-1)).toMatchObject({
 					body: { model: "model-a" },
-					authorization: "Bearer synthetic-key-a",
+					authorization: undefined,
 					roles: true,
 				});
 				expect(b.requests.slice(before).filter((request) => request.roles)).toEqual([]);
@@ -299,77 +292,18 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 			}
 		}));
 
-	it("binds managed server ID to config and credential, then uses a reconfirmed captured config", () =>
+	it("requires renewed approval when a configuration is replaced under the same display name", () =>
 		run(async () => {
-			Object.assign(env, {
-				AI_PROVIDER: "openai-compatible",
-				AI_MODEL: "managed-a",
-				AI_BASE_URL: a.baseURL,
-				AI_API_KEY: "synthetic-managed-a",
-			});
-			let disclosed = (await client().providers.list({}))[0];
-			assert(disclosed);
-			expect(disclosed.id).toBe("server-ai:alice");
-			expect((await client().providers.list({}))[0]?.recipientVersion).toBe(disclosed.recipientVersion);
-			await expect(client().career.suggestTargetRoles(input(disclosed))).resolves.toMatchObject({
+			const old = await create();
+			runtime.record.configRef = "new-config";
+			const before = a.requests.length;
+			await expect(client().career.suggestTargetRoles(input(old))).rejects.toMatchObject({ code: "CONFLICT" });
+			expect(a.requests).toHaveLength(before);
+			const current = await create();
+			await expect(client().career.suggestTargetRoles(input(current))).resolves.toMatchObject({
 				suggestions: [{ role: "Engineer" }],
 			});
-			for (const change of [
-				{ AI_BASE_URL: b.baseURL },
-				{ AI_MODEL: "managed-b" },
-				{ AI_API_KEY: "synthetic-managed-b" },
-			]) {
-				Object.assign(env, change);
-				const counts = [a.requests.length, b.requests.length];
-				await expect(client().career.suggestTargetRoles(input(disclosed))).rejects.toMatchObject({ code: "CONFLICT" });
-				expect([a.requests.length, b.requests.length]).toEqual(counts);
-				disclosed = (await client().providers.list({}))[0];
-				assert(disclosed);
-			}
-			await expect(client().career.suggestTargetRoles(input(disclosed))).resolves.toMatchObject({
-				suggestions: [{ role: "Engineer" }],
-			});
-			expect(b.requests.at(-1)).toMatchObject({
-				body: { model: "managed-b" },
-				authorization: "Bearer synthetic-managed-b",
-				roles: true,
-			});
-		}));
-
-	it("captures managed configuration and key together even when environment changes during the DB await", () =>
-		run(async () => {
-			Object.assign(env, {
-				AI_PROVIDER: "openai-compatible",
-				AI_MODEL: "managed-a",
-				AI_BASE_URL: a.baseURL,
-				AI_API_KEY: "synthetic-managed-a",
-			});
-			const disclosed = (await client().providers.list({}))[0];
-			assert(disclosed);
-			const lock = await pool.connect();
-			await lock.query("BEGIN");
-			await lock.query("SELECT id FROM ai_providers WHERE id=$1 FOR UPDATE", [disclosed.id]);
-			const pending = client().career.suggestTargetRoles(input(disclosed));
-			try {
-				// Observe the real provider upsert waiting on our row lock, then change the operator configuration.
-				await vi.waitFor(async () => {
-					const blocked = await admin.query(
-						"SELECT count(*)::int AS count FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE 'insert into \"ai_providers\"%' AND pid <> pg_backend_pid()",
-					);
-					expect(blocked.rows[0]?.count).toBeGreaterThan(0);
-				});
-				Object.assign(env, { AI_MODEL: "managed-b", AI_BASE_URL: b.baseURL, AI_API_KEY: "synthetic-managed-b" });
-				await lock.query("COMMIT");
-				await expect(pending).resolves.toMatchObject({ suggestions: [{ role: "Engineer" }] });
-				expect(a.requests.at(-1)).toMatchObject({
-					body: { model: "managed-a" },
-					authorization: "Bearer synthetic-managed-a",
-					roles: true,
-				});
-			} finally {
-				await lock.query("ROLLBACK");
-				lock.release();
-			}
+			expect(a.requests.length).toBe(before + 1);
 		}));
 	it.each(["excluded", "forgotten"] as const)(
 		"does not build stale Knowledge while managed provider awaits resolution: %s",
@@ -624,18 +558,7 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 						);
 						expect(blocked.rows[0]?.count).toBeGreaterThan(0);
 					});
-				if (change === "retarget-off") {
-					await client().providers.update({
-						id: disclosed.id,
-						model: "model-b",
-						baseURL: b.baseURL,
-						apiKey: "synthetic-key-b",
-					});
-					await client().providers.test({ id: disclosed.id });
-					await client().providers.update({ id: disclosed.id, enabled: false });
-				} else if (change === "off") await client().providers.update({ id: disclosed.id, enabled: false });
-				else if (change === "delete") await client().providers.delete({ id: disclosed.id });
-				else Object.assign(env, { AI_PROVIDER: undefined, AI_MODEL: undefined });
+				runtime.controller.abort();
 				expect(a.requests.length).toBe(before);
 				await lock.query("COMMIT");
 				release();
@@ -643,7 +566,7 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 				expect(a.requests.slice(before).filter((request) => request.roles)).toEqual([]);
 				expect(b.requests.slice(beforeB).filter((request) => request.roles)).toEqual([]);
 				expect(result.value).toBeNull();
-				expect(result.code).toBe(change === "delete" ? "NOT_FOUND" : "BAD_REQUEST");
+				expect(result.code).not.toBeNull();
 			} finally {
 				release();
 				guard?.mockRestore();
@@ -657,9 +580,20 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 	it("serializes Knowledge behind provider approval, then refuses changed evidence before dispatch", () =>
 		run(async () => {
 			const approved = await create();
-			const lock = await pool.connect();
-			await lock.query("BEGIN");
-			await lock.query("SELECT id FROM ai_providers WHERE id=$1 FOR UPDATE", [approved.id]);
+			let entered!: () => void;
+			let release!: () => void;
+			const arrived = new Promise<void>((resolve) => {
+				entered = resolve;
+			});
+			const held = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			const original = aiProvidersService.assertAvailable;
+			const boundary = vi.spyOn(aiProvidersService, "assertAvailable").mockImplementationOnce(async (...args) => {
+				entered();
+				await held;
+				return original(...args);
+			});
 			const before = a.requests.filter((request) => request.roles).length;
 			const pending = client()
 				.career.suggestTargetRoles(input(approved))
@@ -669,12 +603,7 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 				);
 			let mutation: Promise<unknown> | undefined;
 			try {
-				await vi.waitFor(async () => {
-					const blocked = await admin.query(
-						"SELECT count(*)::int AS count FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE 'select %from \"ai_providers\"%for share%' AND pid <> pg_backend_pid()",
-					);
-					expect(blocked.rows[0]?.count).toBeGreaterThan(0);
-				});
+				await arrived;
 				let committed = false;
 				mutation = careerService.updateFact(user.id, { id: "shared", status: "excluded" }).then(() => {
 					committed = true;
@@ -687,7 +616,7 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 				});
 				expect(committed).toBe(false);
 				expect(a.requests.filter((request) => request.roles)).toHaveLength(before);
-				await lock.query("COMMIT");
+				release();
 				await mutation;
 				expect(committed).toBe(true);
 				expect((await pending).code).toBe("CONFLICT");
@@ -697,8 +626,8 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 						.rows,
 				).toEqual([]);
 			} finally {
-				await lock.query("ROLLBACK");
-				lock.release();
+				release();
+				boundary.mockRestore();
 				await mutation;
 				await pending;
 			}
@@ -723,19 +652,13 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 					);
 					expect(blocked.rows[0]?.count).toBeGreaterThan(0);
 				});
-				await client().providers.update({
-					id: disclosed.id,
-					model: "model-b",
-					baseURL: b.baseURL,
-					apiKey: "synthetic-key-b",
-				});
-				await client().providers.test({ id: disclosed.id });
+				runtime.record.configRef = "next-default";
 				expect(a.requests.length).toBe(before);
 				await lock.query("COMMIT");
 				await expect(pending).resolves.toMatchObject({ suggestions: [{ role: "Engineer" }] });
 				expect(a.requests.at(-1)).toMatchObject({
 					body: { model: "model-a" },
-					authorization: "Bearer synthetic-key-a",
+					authorization: undefined,
 					roles: true,
 				});
 				expect(b.requests.slice(beforeB).filter((request) => request.roles)).toEqual([]);

@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
 
-export const safetySystemPrompt = readFileSync(new URL("./prompts/safety-system.md", import.meta.url), "utf-8");
+export const safetySystemPrompt = readFileSync(
+	new URL("./prompts/safety-system.md", import.meta.url),
+	"utf-8",
+).replaceAll("\r\n", "\n");
 
 const readPrompt = (filename: string) => {
-	return readFileSync(new URL(`./prompts/${filename}`, import.meta.url), "utf-8");
+	return readFileSync(new URL(`./prompts/${filename}`, import.meta.url), "utf-8").replaceAll("\r\n", "\n");
 };
 
 // ponytail: single template with per-source substitutions; produced text is identical per source type

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ORPCError, createRouterClient } from "@orpc/server";
-import { transcribe } from "ai";
 import { careerVoiceRouter } from "./voice";
 
 const mocks = vi.hoisted(() => ({
 	provider: vi.fn(),
+	submit: vi.fn(),
+	observe: vi.fn(),
+	record: vi.fn(),
 	requireApplication: vi.fn(),
 	insert: vi.fn(),
 	values: vi.fn(),
@@ -22,27 +24,35 @@ vi.mock("../ai-providers/service", () => ({
 	aiProvidersService: { getRunnableById: mocks.provider, authorize: async () => {} },
 }));
 vi.mock("./service", () => ({ requireCareerApplication: mocks.requireApplication }));
-vi.mock("ai", async (importOriginal) => ({
-	...(await importOriginal<typeof import("ai")>()),
-	transcribe: vi.fn(),
-	generateSpeech: vi.fn(),
+vi.mock("../ai/runtime", () => ({
+	resumeRuntime: () => ({
+		signal: new AbortController().signal,
+		selection: { configRef: "practice" },
+		ai: { scenarioJobs: { submit: mocks.submit } },
+	}),
+}));
+vi.mock("@nimiplatform/kit/features/generation/runtime", () => ({ observeRuntimeSpeechTranscribe: mocks.observe }));
+vi.mock("../ai/usage", async (original) => ({
+	...(await original<typeof import("../ai/usage")>()),
+	recordInferenceAttempt: mocks.record,
 }));
 
 const client = createRouterClient(careerVoiceRouter, {
 	context: { user: { id: "owner" }, reqHeaders: new Headers() } as never,
 });
 const provider = {
+	configRef: "practice",
 	id: "chosen-provider",
-	provider: "openai",
-	baseURL: "https://api.openai.com/v1",
-	apiKey: "test-only-key",
+	provider: "nimi",
+	label: "Nimi",
+	voiceModels: { transcription: ["Interview transcription"], speech: [] },
 	enabled: true,
-	testStatus: "success",
+	testStatus: "ready",
 };
 const audioBytes = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 255]);
 const input = () => ({
 	providerId: provider.id,
-	model: "whisper-1",
+	model: "Interview transcription",
 	applicationId: "owned-application",
 	audio: new File([audioBytes], "answer.wav", { type: "audio/wav" }),
 });
@@ -53,9 +63,8 @@ beforeEach(() => {
 	mocks.requireApplication.mockResolvedValue({ id: "owned-application" });
 	mocks.insert.mockReturnValue({ values: mocks.values });
 	mocks.values.mockReturnValue({ returning: async () => [{ id: "saved-transcript" }] });
-	vi.mocked(transcribe).mockResolvedValue({ text: "I led the warehouse migration." } as Awaited<
-		ReturnType<typeof transcribe>
-	>);
+	mocks.submit.mockResolvedValue({ job: { jobId: "voice-job" } });
+	mocks.observe.mockResolvedValue({ ok: true, output: { text: "I led the warehouse migration." } });
 });
 
 describe("career voice transcription", () => {
@@ -67,19 +76,21 @@ describe("career voice transcription", () => {
 			}),
 		).rejects.toMatchObject({ code: "BAD_REQUEST" });
 		expect(mocks.provider).not.toHaveBeenCalled();
-		expect(transcribe).not.toHaveBeenCalled();
+		expect(mocks.submit).not.toHaveBeenCalled();
 		expect(mocks.insert).not.toHaveBeenCalled();
 	});
 
-	it.each(["untested", "compatible", "unoffered model", "substituted", "foreign application"])(
+	it.each(["untested", "no transcription slot", "unoffered model", "substituted", "foreign application"])(
 		"rejects %s context without sending audio or saving a transcript",
 		async (kind) => {
 			if (kind === "untested")
 				mocks.provider.mockRejectedValue(
 					new ORPCError("BAD_REQUEST", { message: "Test and turn on this AI provider before using it." }),
 				);
-			if (kind === "compatible") mocks.provider.mockResolvedValue({ ...provider, provider: "openai-compatible" });
-			if (kind === "unoffered model") mocks.provider.mockResolvedValue({ ...provider, provider: "groq" });
+			if (kind === "no transcription slot")
+				mocks.provider.mockResolvedValue({ ...provider, voiceModels: { transcription: [], speech: ["speech"] } });
+			if (kind === "unoffered model")
+				mocks.provider.mockResolvedValue({ ...provider, voiceModels: { transcription: ["other"], speech: [] } });
 			if (kind === "substituted") mocks.provider.mockResolvedValue({ ...provider, id: "server-default-provider" });
 			if (kind === "foreign application") mocks.requireApplication.mockRejectedValue(new ORPCError("NOT_FOUND"));
 
@@ -95,26 +106,16 @@ describe("career voice transcription", () => {
 				expect(mocks.provider).toHaveBeenCalledExactlyOnceWith({
 					userId: "owner",
 					id: provider.id,
-					voice: { kind: "transcription", model: "whisper-1" },
+					voice: { kind: "transcription", model: "Interview transcription" },
 				});
-			expect(transcribe).not.toHaveBeenCalled();
+			expect(mocks.submit).not.toHaveBeenCalled();
 			expect(mocks.insert).not.toHaveBeenCalled();
 		},
 	);
 
-	it.each([
-		["openai", "whisper-1"],
-		["groq", "whisper-large-v3-turbo"],
-		["gemini", "gemini-3.5-transcribe"],
-		["mistral", "voxtral-mini-latest"],
-		["xai", "grok-voice-transcribe-2.0"],
-		["vercel-ai-gateway", "openai/whisper-1"],
-	])("transcribes with a %s connection's own model", async (kind, model) => {
-		mocks.provider.mockResolvedValue({ ...provider, provider: kind, baseURL: "" });
-		await client.transcribe({ ...input(), model });
-		expect(transcribe).toHaveBeenCalledExactlyOnceWith(
-			expect.objectContaining({ model: expect.objectContaining({ modelId: model }) }),
-		);
+	it("meters the selected voice operation before submitting the recording", async () => {
+		await client.transcribe(input());
+		expect(mocks.record.mock.invocationCallOrder[0]).toBeLessThan(Number(mocks.submit.mock.invocationCallOrder[0]));
 	});
 
 	it("uses the selected audio model and persists only its owned transcript text", async () => {
@@ -122,26 +123,26 @@ describe("career voice transcription", () => {
 			id: "saved-transcript",
 			text: "I led the warehouse migration.",
 		});
-		expect(transcribe).toHaveBeenCalledExactlyOnceWith(
+		expect(mocks.submit).toHaveBeenCalledExactlyOnceWith(
 			expect.objectContaining({
-				model: expect.objectContaining({ modelId: "whisper-1" }),
-				audio: audioBytes,
-				maxRetries: 0,
-				telemetry: { recordInputs: false, recordOutputs: false },
+				type: "speech-transcribe",
+				mimeType: "audio/wav",
+				audioSource: { type: "bytes", bytes: audioBytes },
 			}),
+			{ configRef: "practice" },
 		);
 		expect(mocks.values).toHaveBeenCalledExactlyOnceWith({
 			userId: "owner",
 			applicationId: "owned-application",
 			original: "I led the warehouse migration.",
 			edited: "I led the warehouse migration.",
-			model: "whisper-1",
+			model: "Interview transcription",
 			aiOperationId: expect.stringMatching(/\S/),
 		});
 	});
 
 	it("returns retry guidance without exposing provider error content or saving failed audio", async () => {
-		vi.mocked(transcribe).mockRejectedValue(new Error("private-audio-fixture and test-only-key in provider response"));
+		mocks.observe.mockRejectedValue(new Error("private-audio-fixture and test-only-key in provider response"));
 		const response = client.transcribe(input());
 		await expect(response).rejects.toMatchObject({
 			code: "BAD_GATEWAY",
@@ -149,7 +150,7 @@ describe("career voice transcription", () => {
 		});
 		await expect(response).rejects.not.toThrow("private-audio-fixture");
 		await expect(response).rejects.not.toThrow("test-only-key");
-		expect(transcribe).toHaveBeenCalledTimes(1);
+		expect(mocks.submit).toHaveBeenCalledTimes(1);
 		expect(mocks.insert).not.toHaveBeenCalled();
 	});
 });

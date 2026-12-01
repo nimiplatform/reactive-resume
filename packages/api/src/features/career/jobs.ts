@@ -1,5 +1,6 @@
 import type { careerScheduleInputSchema } from "@reactive-resume/schema/career";
 import type z from "zod";
+import { isNimiError } from "@nimiplatform/sdk";
 import { ORPCError } from "@orpc/client";
 import { and, asc, desc, eq, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@reactive-resume/db/client";
@@ -10,6 +11,7 @@ import { followUpInstant } from "@reactive-resume/schema/applications/follow-up"
 import { generateId } from "@reactive-resume/utils/string";
 import { STALE_AGENT_RUN_TTL_MS } from "../agent/runs";
 import { aiProvidersService } from "../ai-providers/service";
+import { ResumeSelectionChanged } from "../ai/runtime";
 import { availableApplicationContext } from "../applications/access";
 import { activeApplications } from "../applications/access";
 import { syncFollowUp } from "../applications/follow-up";
@@ -559,7 +561,7 @@ async function execute(job: typeof tables.careerJob.$inferSelect) {
 			.where(and(eq(tables.careerJob.id, job.id), eq(tables.careerJob.status, "running")));
 		return;
 	}
-	if (schedule.kind === "prepare" && (!schedule.aiProviderId || !schedule.aiProviderVersion)) {
+	const pauseForSelection = async () => {
 		await db.transaction(async (tx) => {
 			await lockUser(tx, job.userId);
 			const [paused] = await tx
@@ -572,7 +574,7 @@ async function execute(job: typeof tables.careerJob.$inferSelect) {
 							eq(tables.careerSchedule.userId, job.userId),
 							availableApplicationContext(job.userId, tables.careerSchedule.applicationId),
 						),
-						or(isNull(tables.careerSchedule.aiProviderId), isNull(tables.careerSchedule.aiProviderVersion)),
+						sql`${tables.careerSchedule.aiProviderId} IS NOT DISTINCT FROM ${schedule.aiProviderId} AND ${tables.careerSchedule.aiProviderVersion} IS NOT DISTINCT FROM ${schedule.aiProviderVersion}`,
 					),
 				)
 				.returning({ id: tables.careerSchedule.id });
@@ -599,8 +601,12 @@ async function execute(job: typeof tables.careerJob.$inferSelect) {
 					})
 					.onConflictDoNothing();
 		});
+	};
+	if (schedule.kind === "prepare" && (!schedule.aiProviderId || !schedule.aiProviderVersion)) {
+		await pauseForSelection();
 		return;
 	}
+
 	const application = await requireCareerApplication({
 		userId: job.userId,
 		applicationId: schedule.applicationId,
@@ -627,17 +633,27 @@ async function execute(job: typeof tables.careerJob.$inferSelect) {
 			.from(tables.careerArtifact)
 			.where(eq(tables.careerArtifact.jobId, job.id));
 		if (!saved)
-			await generateCareer({
-				userId: job.userId,
-				applicationId: application.id,
-				locale: schedule.locale,
-				task: { task: "briefing", interviewId: schedule.interviewId },
-				providerId: schedule.aiProviderId,
-				providerVersion: schedule.aiProviderVersion,
-				jobId: job.id,
-				jobLease: job.lease,
-				signal: AbortSignal.timeout(120_000),
-			});
+			try {
+				await generateCareer({
+					userId: job.userId,
+					applicationId: application.id,
+					locale: schedule.locale,
+					task: { task: "briefing", interviewId: schedule.interviewId },
+					providerId: schedule.aiProviderId,
+					providerVersion: schedule.aiProviderVersion,
+					jobId: job.id,
+					jobLease: job.lease,
+					signal: AbortSignal.timeout(120_000),
+				});
+			} catch (error) {
+				if (
+					!(error instanceof ResumeSelectionChanged) &&
+					!(isNimiError(error) && error.reasonCode === "AI_CONFIG_REVISION_CONFLICT")
+				)
+					throw error;
+				await pauseForSelection();
+				return;
+			}
 	}
 	await db.transaction(async (tx) => {
 		await lockUser(tx, job.userId);

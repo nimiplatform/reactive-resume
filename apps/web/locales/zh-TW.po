@@ -1724,8 +1724,8 @@ msgid "{passed} of {total} checks pass · updates as you edit"
 msgstr "{total} 項檢查中通過 {passed} 項 · 編輯時即時更新"
 
 #: src/features/settings/ai/providers.tsx
-msgid "{pausedSchedules, plural, one {The schedule that uses it is paused.} other {# schedules that use it are paused.}}"
-msgstr "{pausedSchedules, plural, one {使用它的排程已暫停。} other {使用它的 # 個排程已暫停。}}"
+#~ msgid "{pausedSchedules, plural, one {The schedule that uses it is paused.} other {# schedules that use it are paused.}}"
+#~ msgstr "{pausedSchedules, plural, one {使用它的排程已暫停。} other {使用它的 # 個排程已暫停。}}"
 
 #: src/features/resume/editor/check/page-layer.tsx
 msgid "{pending, plural, one {# suggested rewrite on this page · nothing changes until you accept} other {# suggested rewrites on this page · nothing changes until you accept}}"
@@ -2602,8 +2602,8 @@ msgid "Add {suggestion}"
 msgstr "新增 {suggestion}"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Add a connection"
-msgstr "新增連線"
+#~ msgid "Add a connection"
+#~ msgstr "新增連線"
 
 #: src/features/career/workspace/overview.tsx
 msgid "Add a contact"
@@ -2956,8 +2956,8 @@ msgstr "新增你的偏好和一些關於你工作的事實。教練、契合度
 
 #. placeholder {0}: shortDate(provider.createdAt)
 #: src/features/settings/ai/providers.tsx
-msgid "added {0}"
-msgstr "新增於 {0}"
+#~ msgid "added {0}"
+#~ msgstr "新增於 {0}"
 
 #. placeholder {0}: isolate(role.trim())
 #. placeholder {1}: isolate(company.trim())
@@ -3073,13 +3073,12 @@ msgid "AI connections are unavailable."
 msgstr "AI 連線無法使用。"
 
 #: src/features/ai/set-up-ai.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "AI connections aren't available on this server until ENCRYPTION_SECRET is set."
 msgstr "此伺服器設定 ENCRYPTION_SECRET 之前，無法使用 AI 連線。"
 
 #: src/features/settings/ai/providers.tsx
-msgid "AI connections couldn't be loaded. Reload to try again."
-msgstr "無法載入 AI 連線。請重新載入再試一次。"
+#~ msgid "AI connections couldn't be loaded. Reload to try again."
+#~ msgstr "無法載入 AI 連線。請重新載入再試一次。"
 
 #: src/features/career/hooks.ts
 msgid "AI connections haven't loaded. Try again before generating."
@@ -3101,6 +3100,10 @@ msgstr "AI 功能使用你自己的服務提供者。金鑰會在伺服器上加
 #: src/features/settings/ai/next-steps.tsx
 msgid "AI is ready"
 msgstr "AI 已就緒"
+
+#: src/features/settings/ai/providers.tsx
+msgid "AI models"
+msgstr "AI 模型"
 
 #: src/features/documents/import/import-page.tsx
 msgid "AI optional"
@@ -4570,7 +4573,6 @@ msgstr "無法掃描？請在應用程式中輸入此金鑰："
 #: src/features/settings/account/data.tsx
 #: src/features/settings/account/profile.tsx
 #: src/features/settings/ai/api-keys.tsx
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/web-access.tsx
 #: src/features/settings/profile.tsx
 #: src/hooks/use-confirm.tsx
@@ -4734,8 +4736,8 @@ msgid "Changing it sends a confirmation to the new address."
 msgstr "更改它會向新地址發送確認訊息。"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Changing the key, model or address pauses scheduled AI work. Turn each schedule on again to approve where it sends."
-msgstr "變更金鑰、模型或網址會暫停排程的 AI 工作。請重新開啟每個排程，以核准其傳送目的地。"
+#~ msgid "Changing the key, model or address pauses scheduled AI work. Turn each schedule on again to approve where it sends."
+#~ msgstr "變更金鑰、模型或網址會暫停排程的 AI 工作。請重新開啟每個排程，以核准其傳送目的地。"
 
 #: src/dialogs/auth/change-password.tsx
 msgid "Changing your password…"
@@ -4975,6 +4977,10 @@ msgstr "選擇一個文件"
 msgid "Choose a file to import"
 msgstr "選擇要匯入的文件"
 
+#: src/features/career/workspace/practise.tsx
+msgid "Choose a model in Nimi model settings."
+msgstr "請在 Nimi 模型設定中選擇模型。"
+
 #: src/features/auth/pages/reset-password.tsx
 msgid "Choose a new password"
 msgstr "選擇新密碼"
@@ -5013,6 +5019,14 @@ msgstr "選擇階段"
 #: src/libs/orpc/ai-consent.ts
 msgid "Choose a tested AI provider before sharing data."
 msgstr "分享資料前，請選擇一個已測試的 AI 服務提供者。"
+
+#: src/features/career/workspace/practise.tsx
+msgid "Choose a transcription model in Nimi model settings, or type your answer."
+msgstr "請在 Nimi 模型設定中選擇轉寫模型，也可以直接輸入回答。"
+
+#: src/features/career/workspace/practise.tsx
+msgid "Choose a transcription or speech model in Nimi model settings to use voice practice."
+msgstr "請在 Nimi 模型設定中選擇轉寫或朗讀模型，以使用語音練習。"
 
 #: src/features/career/offer-entry.tsx
 msgid "Choose a valid date and time in {timeZone}, or clear the deadline."
@@ -5066,6 +5080,10 @@ msgstr "選擇文件並準備表單回答"
 #: src/features/settings/ai/provider-model.tsx
 msgid "Choose model"
 msgstr "選擇模型"
+
+#: src/features/settings/ai/providers.tsx
+msgid "Choose text, transcription and speech models for your resume workspace in Nimi."
+msgstr "在 Nimi 中為履歷工作區選擇文字生成、語音轉寫及朗讀模型。"
 
 #: src/features/applications/components/list-view.tsx
 msgid "Choose up to 200 applications per bulk action."
@@ -5237,7 +5255,6 @@ msgstr "關閉"
 #: src/features/settings/account/backup-codes.tsx
 #: src/features/settings/ai/api-keys.tsx
 #: src/features/settings/ai/next-steps.tsx
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/web-access.tsx
 #: src/features/settings/profile.tsx
 #: src/features/templates/gallery.tsx
@@ -5569,7 +5586,6 @@ msgid "Connect another…"
 msgstr "連接另一個…"
 
 #: src/features/settings/account/security.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Connected"
 msgstr "已連接"
 
@@ -5604,8 +5620,8 @@ msgid "Connection: {text}"
 msgstr "連線：{text}"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Connections"
-msgstr "連線"
+#~ msgid "Connections"
+#~ msgstr "連線"
 
 #: src/dialogs/resume/template/data.ts
 msgctxt "Template style tag"
@@ -6067,8 +6083,8 @@ msgid "Couldn't delete the application. Try again."
 msgstr "無法刪除應徵紀錄。請再試一次。"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Couldn't delete the connection. Try again."
-msgstr "無法刪除連線。請再試一次。"
+#~ msgid "Couldn't delete the connection. Try again."
+#~ msgstr "無法刪除連線。請再試一次。"
 
 #: src/features/applications/components/interview-dialog.tsx
 msgid "Couldn't delete the interview. Try again."
@@ -6279,8 +6295,8 @@ msgid "Couldn't make the link. Try again."
 msgstr "無法建立連結。請再試一次。"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Couldn't make this connection the default. Try again."
-msgstr "無法將此連線設為預設。請再試一次。"
+#~ msgid "Couldn't make this connection the default. Try again."
+#~ msgstr "無法將此連線設為預設。請再試一次。"
 
 #: src/features/career/workspace/apply.tsx
 msgid "Couldn't mark it as applied. Try again."
@@ -6470,7 +6486,6 @@ msgstr "無法儲存到知識庫。請重試。"
 msgid "Couldn't save the change. Try again."
 msgstr "無法儲存變更。請再試一次。"
 
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/web-access.tsx
 msgid "Couldn't save the connection. Try again."
 msgstr "無法儲存連線。請再試一次。"
@@ -6674,8 +6689,8 @@ msgid "Couldn't turn on two-step verification. Check your password and try again
 msgstr "無法開啟兩步驟驗證。請檢查密碼後再試一次。"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Couldn't turn the connection on or off. Try again."
-msgstr "無法開啟或關閉連線。請再試一次。"
+#~ msgid "Couldn't turn the connection on or off. Try again."
+#~ msgstr "無法開啟或關閉連線。請再試一次。"
 
 #: src/features/documents/document-actions.tsx
 msgid "Couldn't unarchive the document. Try again."
@@ -7249,7 +7264,6 @@ msgstr "深呼吸。"
 #: src/features/documents/import/import-page.tsx
 #: src/features/resume/editor/write/rich-text-editor-field.tsx
 #: src/features/resume/editor/write/section-view.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Default"
 msgstr "預設"
 
@@ -7276,8 +7290,8 @@ msgstr "要永久刪除「{0}」嗎？"
 
 #. placeholder {0}: provider.label
 #: src/features/settings/ai/providers.tsx
-msgid "Delete “{0}”?"
-msgstr "刪除「{0}」？"
+#~ msgid "Delete “{0}”?"
+#~ msgstr "刪除「{0}」？"
 
 #: src/features/resume/share/history-tab.tsx
 msgid "Delete “{title}”?"
@@ -7294,8 +7308,8 @@ msgid "Delete account"
 msgstr "刪除帳戶"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Delete connection"
-msgstr "刪除連線"
+#~ msgid "Delete connection"
+#~ msgstr "刪除連線"
 
 #: src/features/assistant/assistant-panel.tsx
 msgid "Delete conversation"
@@ -7398,7 +7412,6 @@ msgid "Delete your documents and account data."
 msgstr "刪除您的文件和帳戶資料。"
 
 #: src/features/applications/components/detail/activity.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Delete…"
 msgstr "刪除…"
 
@@ -8031,7 +8044,6 @@ msgstr "大地色系"
 #: src/features/resume/editor/write/entry-row.tsx
 #: src/features/resume/editor/write/picture-settings.tsx
 #: src/features/settings/account/profile.tsx
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/profile.tsx
 msgid "Edit"
 msgstr "編輯"
@@ -8078,8 +8090,8 @@ msgid "Edit color {0}"
 msgstr "編輯顏色 {0}"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Edit connection"
-msgstr "編輯連線"
+#~ msgid "Edit connection"
+#~ msgstr "編輯連線"
 
 #: src/features/career/workspace/preparation.tsx
 msgid "Edit cover letter"
@@ -8781,8 +8793,8 @@ msgid "Facts, stories and preferences that are switched on in Knowledge"
 msgstr "知識庫中已開啟的事實、故事和偏好"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Failed"
-msgstr "失敗的"
+#~ msgid "Failed"
+#~ msgstr "失敗的"
 
 #. placeholder {0}: day(row.nextRunAt)
 #: src/features/career/schedules.tsx
@@ -8805,8 +8817,8 @@ msgstr "快速模型"
 #. placeholder {0}: provider.fastModel ?? provider.model
 #. placeholder {1}: provider.capableModel ?? provider.model
 #: src/features/settings/ai/providers.tsx
-msgid "Fast: {0} · Capable: {1}"
-msgstr "快速：{0} · 高能力：{1}"
+#~ msgid "Fast: {0} · Capable: {1}"
+#~ msgstr "快速：{0} · 高能力：{1}"
 
 #: src/features/homepage/footer.tsx
 msgid "Features"
@@ -10511,7 +10523,6 @@ msgstr "問題和職缺比對不需要它也能使用。"
 msgid "It can't delete anything."
 msgstr "它無法刪除任何內容。"
 
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/test-error.ts
 msgid "It didn't answer. Check the key, the model and the base URL."
 msgstr "沒有回應。請檢查金鑰、模型和基礎 URL。"
@@ -10589,8 +10600,8 @@ msgid "Its own details"
 msgstr "自己的資料"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Its saved key is deleted. Conversations that used it need another connection before you can continue them."
-msgstr "已儲存的金鑰會被刪除。使用它的對話需要其他連線才能繼續。"
+#~ msgid "Its saved key is deleted. Conversations that used it need another connection before you can continue them."
+#~ msgstr "已儲存的金鑰會被刪除。使用它的對話需要其他連線才能繼續。"
 
 #: src/features/trash/trash-page.tsx
 msgid "Its timeline, notes and contacts go with it. Linked documents are kept. Keeping it leaves it in Trash for {kept}."
@@ -10736,7 +10747,6 @@ msgstr "保留帳戶"
 msgid "Keep answer"
 msgstr "保留回答"
 
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/web-access.tsx
 msgid "Keep connection"
 msgstr "保留連線"
@@ -10883,8 +10893,8 @@ msgstr "金鑰結尾為 {0} · 已儲存並加密"
 #. placeholder {0}: keyEnding(provider.apiKeyPreview).replace("…", "")
 #. placeholder {1}: testedWhen(testedAt)
 #: src/features/settings/ai/providers.tsx
-msgid "key ends in {0} · tested {1}"
-msgstr "金鑰結尾為 {0} · 測試於 {1}"
+#~ msgid "key ends in {0} · tested {1}"
+#~ msgstr "金鑰結尾為 {0} · 測試於 {1}"
 
 #: src/features/settings/ai/api-keys.tsx
 msgid "Key revoked. Apps using it stop working now."
@@ -11088,8 +11098,8 @@ msgstr "上次使用於 {0}"
 
 #. placeholder {0}: shortDate(provider.lastUsedAt)
 #: src/features/settings/ai/providers.tsx
-msgid "last worked {0}"
-msgstr "上次運作於 {0}"
+#~ msgid "last worked {0}"
+#~ msgstr "上次運作於 {0}"
 
 #: src/features/assistant/conversation.tsx
 #: src/features/career/coach-chat.tsx
@@ -11618,7 +11628,6 @@ msgid "Loading connection…"
 msgstr "正在加載連接..."
 
 #: src/features/settings/ai/connected-apps.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Loading connections…"
 msgstr "正在載入連結…"
 
@@ -11856,8 +11865,8 @@ msgid "Make any of them yours."
 msgstr "讓其中任何一個成為您的。"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Make default"
-msgstr "設為預設"
+#~ msgid "Make default"
+#~ msgstr "設為預設"
 
 #: src/features/assistant/assistant-panel.tsx
 msgid "Make it more specific"
@@ -11935,8 +11944,8 @@ msgid "Managed by server"
 msgstr "由伺服器管理"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Managed by your server"
-msgstr "由您的伺服器管理"
+#~ msgid "Managed by your server"
+#~ msgstr "由您的伺服器管理"
 
 #: src/features/ats-checker/messages.ts
 msgid "Many bullets start with the same phrase."
@@ -12235,9 +12244,7 @@ msgid "More download formats"
 msgstr "更多下載格式"
 
 #. placeholder {0}: item.name
-#. placeholder {0}: provider.label
 #: src/features/archive/archive-page.tsx
-#: src/features/settings/ai/providers.tsx
 #: src/features/trash/trash-page.tsx
 msgid "More for {0}"
 msgstr "{0} 的更多選項"
@@ -12619,7 +12626,6 @@ msgid "Needs AI"
 msgstr "需要 AI"
 
 #: src/features/assistant/chat-chrome.tsx
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/web-access.tsx
 msgid "Needs attention"
 msgstr "需要注意"
@@ -12858,6 +12864,10 @@ msgstr "下次，我會在第一個原型之前就先講定如何衡量成功。
 #: src/routes/builder/letter/-components/write-panel.tsx
 msgid "Next version"
 msgstr "下一個版本"
+
+#: src/features/career/workspace/practise.tsx
+msgid "Nimi uses your selected model for voice practice. Your account saves the transcript. The recording stays on this device unless you send it for transcription."
+msgstr "語音練習使用你在 Nimi 中選擇的模型。錄音會在你選擇轉寫時傳送，轉寫文字儲存在你的帳戶。"
 
 #: src/features/settings/profile.tsx
 msgid "No"
@@ -13731,7 +13741,6 @@ msgid "Odia"
 msgstr "歐利亞語"
 
 #: src/features/settings/account/security.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Off"
 msgstr "離開"
 
@@ -13968,8 +13977,8 @@ msgid "One-line headers"
 msgstr "單行標題"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Only a connection that passes its test can be turned on."
-msgstr "只有通過測試的連線才能開啟。"
+#~ msgid "Only a connection that passes its test can be turned on."
+#~ msgstr "只有通過測試的連線才能開啟。"
 
 #: src/features/auth/pages/consent.tsx
 msgid "Only allow applications you trust. This one will be able to:"
@@ -14157,6 +14166,10 @@ msgstr "開啟求職信"
 msgid "Open Library"
 msgstr "開啟收藏庫"
 
+#: src/features/settings/ai/providers.tsx
+msgid "Open model settings"
+msgstr "開啟模型設定"
+
 #: src/features/assistant/assistant-panel.tsx
 msgid "Open original"
 msgstr "開啟原始版本"
@@ -14226,8 +14239,8 @@ msgid "Open web page"
 msgstr "開啟網頁"
 
 #: src/features/settings/ai/providers.tsx
-msgid "OpenAI, Anthropic, Gemini, Ollama and more"
-msgstr "OpenAI、Anthropic、Gemini、Ollama等"
+#~ msgid "OpenAI, Anthropic, Gemini, Ollama and more"
+#~ msgstr "OpenAI、Anthropic、Gemini、Ollama等"
 
 #: src/features/resume/share/feedback-links.tsx
 msgid "Opened"
@@ -14803,6 +14816,10 @@ msgstr "每年"
 #: src/libs/locale.ts
 msgid "Persian"
 msgstr "波斯語"
+
+#: src/features/resume/share/instance-copy.tsx
+msgid "Personal API key for this instance"
+msgstr "該執行個體的個人 API 金鑰"
 
 #: src/features/resume/editor/check/parser-view.tsx
 #: src/features/resume/editor/write/basics-card.tsx
@@ -15470,7 +15487,6 @@ msgstr "由你的伺服器提供：{connectedProvider}。如需變更請洽詢�
 
 #: src/features/ai/set-up-ai.tsx
 #: src/features/settings/ai/provider-fields.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Provider"
 msgstr "服務提供者"
 
@@ -15510,6 +15526,10 @@ msgstr "發布"
 #: src/features/resume/share/share-panel.tsx
 msgid "Publish it to share a link that opens on any screen. Only you can see it until then."
 msgstr "發布後即可分享在任何螢幕上都能開啟的連結。在此之前，只有您能看到。"
+
+#: src/features/resume/share/instance-copy.tsx
+msgid "Publish on your instance"
+msgstr "發佈至自己的執行個體"
 
 #: src/features/resume/share/share-panel.tsx
 msgid "Publish the web page first."
@@ -15684,6 +15704,10 @@ msgstr "Re: 高級產品設計師"
 #: src/routes/dashboard/settings/route.tsx
 msgid "Reactive Resume {__APP_VERSION__} · MIT"
 msgstr "Reactive Resume {__APP_VERSION__} · MIT"
+
+#: src/features/resume/share/instance-copy.tsx
+msgid "Reactive Resume instance (HTTPS)"
+msgstr "Reactive Resume 執行個體網址（HTTPS）"
 
 #: src/features/homepage/sections.tsx
 msgid "Reactive Resume is open source under the MIT License. Amruth Pillai and a community of contributors keep it running, and donations pay for hosting and development. There’s no paid tier."
@@ -16967,6 +16991,10 @@ msgstr "檢視 · 與你的知識庫和筆記比較"
 msgid "Review again"
 msgstr "再次檢視"
 
+#: src/features/resume/share/instance-copy.tsx
+msgid "Review and publish on my instance"
+msgstr "前往我的執行個體審閱並發佈"
+
 #: src/features/career/workspace/answer-library.tsx
 msgid "Review and use"
 msgstr "審閱並使用"
@@ -17302,7 +17330,6 @@ msgid "Save and link this resume"
 msgstr "儲存並連結這份履歷"
 
 #: src/features/ai/set-up-ai.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Save and test"
 msgstr "儲存並測試"
 
@@ -18092,6 +18119,14 @@ msgstr "請先傳送訊息，再附加檔案。"
 #: src/features/auth/pages/forgot-password.tsx
 msgid "Send a new link"
 msgstr "傳送新連結"
+
+#: src/features/resume/share/instance-copy.tsx
+msgid "Send a private copy"
+msgstr "傳送私人副本"
+
+#: src/features/resume/share/instance-copy.tsx
+msgid "Send a private copy of this resume, including hidden sections and contact details. Review the copy, photos, password and download settings on your instance before turning on its public link."
+msgstr "將整份履歷傳送為私人副本，包括隱藏欄目和聯絡方式。在你的執行個體上核對副本、照片、密碼及下載設定，再啟用公開連結。"
 
 #: src/features/auth/pages/forgot-password.tsx
 msgid "Send again"
@@ -19802,21 +19837,19 @@ msgstr "條件"
 msgid "Terms the pasted posting stresses, looked for in your file's text."
 msgstr "貼上的職缺公告強調的詞彙，在你檔案的文字中尋找。"
 
-#: src/features/settings/ai/providers.tsx
 #: src/features/settings/ai/web-access.tsx
 msgid "Test"
 msgstr "測試"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Test again"
-msgstr "重新測試"
+#~ msgid "Test again"
+#~ msgstr "重新測試"
 
 #: src/features/settings/ai/web-access.tsx
 msgid "Testing search and reading with {connectedProvider}…"
 msgstr "使用 {connectedProvider} 測試搜尋和閱讀..."
 
 #: src/features/ai/set-up-ai.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Testing the connection…"
 msgstr "測試連接..."
 
@@ -19829,8 +19862,8 @@ msgid "Testing your server's search…"
 msgstr "在您的伺服器上測試搜尋服務..."
 
 #: src/features/settings/ai/providers.tsx
-msgid "Testing…"
-msgstr "測試…"
+#~ msgid "Testing…"
+#~ msgstr "測試…"
 
 #: src/features/documents/import/import-page.tsx
 msgid "text"
@@ -19926,7 +19959,6 @@ msgid "That code doesn't match. Check it and try again."
 msgstr "驗證碼不符。請檢查後再試。"
 
 #: src/features/ai/set-up-ai.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "That connection isn't valid. Check the base URL."
 msgstr "該連線無效。請檢查基礎 URL。"
 
@@ -20160,8 +20192,8 @@ msgid "The complete PDF file."
 msgstr "完整的 PDF 檔案。"
 
 #: src/features/settings/ai/providers.tsx
-msgid "The connection works. Turn it on to use it."
-msgstr "連線正常運作。開啟即可使用。"
+#~ msgid "The connection works. Turn it on to use it."
+#~ msgstr "連線正常運作。開啟即可使用。"
 
 #: src/features/resume/editor/check/job-match.tsx
 msgid "The copy gets the job's posting and keeps this resume as it is for other jobs."
@@ -20229,8 +20261,8 @@ msgid "The greeting follows the recipient's name. Clear either one to leave it o
 msgstr "問候語會接在收件人姓名後。清除任一項即可省略；清除結尾敬辭也會移除其下方你的姓名。"
 
 #: src/features/settings/ai/providers.tsx
-msgid "The key is encrypted on the server and never shown again. Saving tests the connection."
-msgstr "密鑰在伺服器上加密並且不會再次顯示。儲存測試連線。"
+#~ msgid "The key is encrypted on the server and never shown again. Saving tests the connection."
+#~ msgstr "密鑰在伺服器上加密並且不會再次顯示。儲存測試連線。"
 
 #: src/features/settings/ai/test-error.ts
 msgid "The key was rejected. Check the key and test again."
@@ -20547,8 +20579,8 @@ msgid "The steps your applications move through. Each one counts as a standard s
 msgstr "應徵紀錄經歷的步驟。每個步驟都歸類為一個標準步驟，讓提醒和深入分析持續運作。"
 
 #: src/features/settings/ai/providers.tsx
-msgid "The test didn't run. Try again."
-msgstr "測試沒有執行。請再試一次。"
+#~ msgid "The test didn't run. Try again."
+#~ msgstr "測試沒有執行。請再試一次。"
 
 #: src/features/ats-checker/checker.tsx
 msgid "The text"
@@ -21289,8 +21321,8 @@ msgid "Today, {short}"
 msgstr "今天，{short}"
 
 #: src/features/settings/ai/providers.tsx
-msgid "today, {time}"
-msgstr "今天 {time}"
+#~ msgid "today, {time}"
+#~ msgstr "今天 {time}"
 
 #: src/features/career/career-page.tsx
 #: src/features/career/coach.tsx
@@ -21518,7 +21550,6 @@ msgstr "土耳其語"
 #: src/dialogs/auth/disable-two-factor.tsx
 #: src/features/resume/share/feedback-links.tsx
 #: src/features/settings/account/security.tsx
-#: src/features/settings/ai/providers.tsx
 msgid "Turn off"
 msgstr "停用"
 
@@ -21547,8 +21578,8 @@ msgid "Turn off two-step verification?"
 msgstr "關閉兩步驟驗證？"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Turn on"
-msgstr "開啟"
+#~ msgid "Turn on"
+#~ msgstr "開啟"
 
 #: src/dialogs/auth/enable-two-factor.tsx
 msgid "Turn on two-step verification"
@@ -21576,8 +21607,8 @@ msgstr "已關閉"
 
 #. placeholder {0}: provider.label
 #: src/features/settings/ai/providers.tsx
-msgid "Turned off “{0}”. Its key is kept."
-msgstr "已關閉「{0}」。其金鑰已保留。"
+#~ msgid "Turned off “{0}”. Its key is kept."
+#~ msgstr "已關閉「{0}」。其金鑰已保留。"
 
 #. placeholder {0}: i18n.date(link.revokedAt, { day: "numeric", month: "short" })
 #: src/features/resume/share/feedback-links.tsx
@@ -21756,7 +21787,6 @@ msgstr "低調"
 #: src/features/resume/editor/proposals/proposals.ts
 #: src/features/resume/editor/write/picture-settings.tsx
 #: src/features/settings/ai/api-keys.tsx
-#: src/features/settings/ai/providers.tsx
 #: src/routes/builder/$resumeId/-components/document-menu.tsx
 #: src/routes/builder/$resumeId/-components/editor-bar.tsx
 #: src/routes/builder/$resumeId/-components/use-editor-hotkeys.ts
@@ -22130,8 +22160,8 @@ msgid "Use these roles"
 msgstr "使用這些職位"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Use this connection"
-msgstr "使用此連線"
+#~ msgid "Use this connection"
+#~ msgstr "使用此連線"
 
 #: src/libs/orpc/ai-consent.ts
 msgid "Use this destination"
@@ -22187,8 +22217,8 @@ msgid "Used for headings, icons and the header band."
 msgstr "用於標題、圖示和頁首色帶。"
 
 #: src/features/settings/ai/providers.tsx
-msgid "Used for writing help, tailoring and the coach. Keys stay encrypted; your provider may charge for requests."
-msgstr "用於寫作協助、調整履歷和教練。金鑰會加密保存；你的服務提供者可能會對請求收費。"
+#~ msgid "Used for writing help, tailoring and the coach. Keys stay encrypted; your provider may charge for requests."
+#~ msgstr "用於寫作協助、調整履歷和教練。金鑰會加密保存；你的服務提供者可能會對請求收費。"
 
 #: src/features/career/knowledge/facts.tsx
 #: src/features/homepage/remember.tsx

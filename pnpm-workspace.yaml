@@ -2,7 +2,15 @@ packages:
   - apps/*
   - packages/*
   - tooling
-catalogMode: prefer
+allowBuilds:
+  "@embedded-postgres/darwin-arm64": true
+  "@embedded-postgres/windows-x64": true
+  # jest-expo (apps/mobile) pulls it through jest-haste-map; its prebuilt binary needs no build script.
+  "@parcel/watcher": false
+  esbuild: true
+  lefthook: true
+  sharp: true
+  workerd: true
 catalog:
   "@babel/plugin-transform-parameters": ^8.0.5
   "@babel/plugin-transform-unicode-sets-regex": ^8.0.1
@@ -12,60 +20,78 @@ catalog:
   "@better-auth/oauth-provider": "1.7.29"
   "@better-auth/passkey": "1.7.29"
   "@cloudflare/workers-types": ^5.20261129.1
+  "@fontsource-variable/figtree": ^5.3.0
+  "@fontsource-variable/geist-mono": ^5.3.0
+  "@fontsource/instrument-serif": ^5.3.0
   "@formatjs/intl-displaynames": ^8.0.5
+  "@formatjs/intl-relativetimeformat": ^13.0.5
   "@orpc/client": ^1.17.2
   "@orpc/server": ^1.17.2
+  "@resvg/resvg-wasm": ^2.6.2
+  "@shadcn/react": ^0.3.1
+  "@testing-library/react-native": ^14.1.0
   "@types/node": ^26.6.11
   "@types/pg": "^8.23.1"
   "@types/react": "^19.3.3"
   "@types/react-dom": "^19.3.0"
   "@uiw/color-convert": "^2.10.4"
+  "@vitest/coverage-v8": 5.1.2
   "ai": ^7.0.185
   "bcryptjs": "^3.0.3"
   "better-auth": "1.7.29"
   "drizzle-orm": "1.0.0-rc.4"
+  "@embedded-postgres/windows-x64": 18.7.0-beta.19
+  "@embedded-postgres/darwin-arm64": 18.7.0-beta.19
   "es-toolkit": ^1.53.2
   esbuild: ^0.28.2
   expo-asset: ~58.0.21
+  expo-background-task: ~58.0.13
+  expo-quick-actions: ^6.0.2
+  expo-task-manager: ~58.0.14
   "fflate": "^0.8.3"
+  htmlparser2: 12.0.0
   "ioredis": "^6.1.0"
+  isbot: ^5.2.4
   "jsonrepair": "^3.15.0"
+  mdast-util-from-markdown: 2.1.0
+  pdf-lib: 1.17.1
   "pg": "^8.23.1"
   # Expo 58 / React Native 0.88 uses React 19.3; keep shared packages on one copy.
   "react": "19.3.1"
   "ts-pattern": ^5.9.2
-  "typescript": "^7.0.2"
   "tsrs": "7.1.0-beta.tsrs6"
+  "typescript": "^7.0.2"
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   "vite-plus": 1.8.0
+  vitest: 5.1.2
   wrangler: ^4.169.1
   "zod": ^4.6.7
-  "@fontsource-variable/figtree": ^5.3.0
-  "@fontsource-variable/geist-mono": ^5.3.0
-  "@fontsource/instrument-serif": ^5.3.0
-  "@shadcn/react": ^0.3.1
-  isbot: ^5.2.4
-  "@resvg/resvg-wasm": ^2.6.2
-  htmlparser2: 12.0.0
-  mdast-util-from-markdown: 2.1.0
-  "@reactive-resume/utils": workspace:*
-  "@formatjs/intl-relativetimeformat": ^13.0.5
-  expo-background-task: ~58.0.13
-  expo-quick-actions: ^6.0.2
-  expo-task-manager: ~58.0.14
-  "@testing-library/react-native": ^14.1.0
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vitest: 5.1.2
-  "@vitest/coverage-v8": 5.1.2
-  pdf-lib: 1.17.1
-allowBuilds:
-  # jest-expo (apps/mobile) pulls it through jest-haste-map; its prebuilt binary needs no build script.
-  "@parcel/watcher": false
-  esbuild: true
-  lefthook: true
-  sharp: true
-  workerd: true
+catalogMode: prefer
 minimumReleaseAge: 0
+minimumReleaseAgeExclude:
+  - vite-plus
+  - "@voidzero-dev/*"
+  - oxlint
+  - "@oxlint/*"
+  - oxlint-tsgolint
+  - "@oxlint-tsgolint/*"
+  - oxfmt
+  - "@oxfmt/*"
+  - vitest
+  - "@vitest/*"
 overrides:
+  # Keep Better Auth and its plugins on one core peer graph after infra's utils update.
+  "@better-auth/utils": 0.5.1
+  "@modelcontextprotocol/client@>=2.0.0 <2.2.0": ^2.2.0
+  "@nimiplatform/app-tools": "file:.nimi/local/packages/nimiplatform-app-tools-0.16.0-rc.30.tgz"
+  "@nimiplatform/sdk": "file:.nimi/local/packages/nimiplatform-sdk-0.24.0-rc.15.tgz"
+  "@nimiplatform/sdk-adapter-vercel-ai": "file:.nimi/local/packages/nimiplatform-sdk-adapter-vercel-ai-0.8.0-rc.6.tgz"
+  dompurify@<3.4.17: ^3.4.17
+  esbuild@>=0.17.0 <0.28.1: ^0.28.1
+  next@<16.3.8: 16.3.8
+  node-forge@<1.4.1: ^1.4.2
+  postcss-selector-parser@<7.1.6: ^7.1.6
+  postcss@<8.5.10: ^8.5.14
   # enriched-html pins Tiptap 3.27.1 exactly, which has published advisories (@tiptap/core <3.30.5). Its Tiptap
   # packages peer on each other's exact versions, so they move to the web app's version together.
   "react-native-enriched-html>@tiptap/core": 3.32.0
@@ -87,28 +113,23 @@ overrides:
   "react-native-enriched-html>@tiptap/extensions": 3.32.0
   "react-native-enriched-html>@tiptap/pm": 3.32.0
   "react-native-enriched-html>@tiptap/react": 3.32.0
-  # Keep Better Auth and its plugins on one core peer graph after infra's utils update.
-  "@better-auth/utils": 0.5.1
-  next@<16.3.8: 16.3.8
-  "@modelcontextprotocol/client@>=2.0.0 <2.2.0": ^2.2.0
-  postcss-selector-parser@<7.1.6: ^7.1.6
-  esbuild@>=0.17.0 <0.28.1: ^0.28.1
-  postcss@<8.5.10: ^8.5.14
   samlify@<2.13.0: ^2.13.0
   uuid@<11.1.1: ^11.1.1
-  dompurify@<3.4.17: ^3.4.17
-  node-forge@<1.4.1: ^1.4.2
-  zod@>=4.0.0 <4.6.6: ^4.6.7
   # Keep plugin imports on the same Vite and Vitest instances as Vite+.
   vite@*: "catalog:"
   vitest@*: "catalog:"
+  zod@>=4.0.0 <4.6.6: ^4.6.7
 patchedDependencies:
   deepmerge@4.3.1: patches/deepmerge@4.3.1.patch
   expo-sharing@58.0.24: patches/expo-sharing@58.0.24.patch
   react-native-screens@4.30.1: patches/react-native-screens@4.30.1.patch
-skills:
-  dirs:
-    - .agents/skills
+peerDependencyRules:
+  allowAny:
+    - vite
+    - vitest
+  allowedVersions:
+    vite: "*"
+    vitest: "*"
 permissions:
   "@tanstack/devtools-vite":
     skills: true
@@ -126,21 +147,6 @@ permissions:
     skills: true
   tsdown:
     skills: true
-peerDependencyRules:
-  allowAny:
-    - vite
-    - vitest
-  allowedVersions:
-    vite: "*"
-    vitest: "*"
-minimumReleaseAgeExclude:
-  - vite-plus
-  - "@voidzero-dev/*"
-  - oxlint
-  - "@oxlint/*"
-  - oxlint-tsgolint
-  - "@oxlint-tsgolint/*"
-  - oxfmt
-  - "@oxfmt/*"
-  - vitest
-  - "@vitest/*"
+skills:
+  dirs:
+    - .agents/skills

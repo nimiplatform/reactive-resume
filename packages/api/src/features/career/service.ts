@@ -816,8 +816,12 @@ export const careerService = {
 				.orderBy(desc(tables.careerStory.updatedAt))
 				.limit(1);
 			// Corrections must sort after the stories they invalidate, even within one clock tick.
+			// Saved interviews are timestamped by PostgreSQL. Use the same clock for the privacy cutoff.
+			const now = await tx.execute<{ ms: string }>(
+				sql`select floor(extract(epoch from clock_timestamp()) * 1000)::bigint as ms`,
+			);
 			const updatedAt = new Date(
-				Math.max(Date.now(), row.updatedAt.getTime() + 1, (latestStory?.updatedAt.getTime() ?? 0) + 1),
+				Math.max(Number(now.rows[0]?.ms), row.updatedAt.getTime() + 1, (latestStory?.updatedAt.getTime() ?? 0) + 1),
 			);
 			const [updated] = await tx
 				.update(tables.careerFact)
@@ -857,6 +861,7 @@ export const careerService = {
 				.set({
 					text: "",
 					status: "forgotten",
+					updatedAt: sql`clock_timestamp()`,
 					source: sql`jsonb_set(${tables.careerFact.source}, '{quote}', '""'::jsonb)`,
 					revisions: [],
 				})
