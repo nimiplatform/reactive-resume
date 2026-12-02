@@ -125,6 +125,12 @@ describe("career voice transcription", () => {
 		expect(mocks.record.mock.invocationCallOrder[0]).toBeLessThan(Number(mocks.submit.mock.invocationCallOrder[0]));
 	});
 
+	it("keeps a silent recording available for retry without saving an empty answer", async () => {
+		mocks.observe.mockResolvedValue({ ok: true, output: { text: "", transcription: { status: "no-speech" } } });
+		await expect(client.transcribe(input())).rejects.toMatchObject({ code: "BAD_GATEWAY" });
+		expect(mocks.insert).not.toHaveBeenCalled();
+	});
+
 	it("uses the selected audio model and persists only its owned transcript text", async () => {
 		await expect(client.transcribe(input())).resolves.toEqual({
 			id: "saved-transcript",

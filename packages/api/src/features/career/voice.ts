@@ -136,6 +136,7 @@ export const careerVoiceRouter = {
 				if (!result.ok) throw result.error;
 				lifetime.throwIfAborted();
 				const text = result.output.text.slice(0, 40_000);
+				if (!text.trim()) throw new Error("No speech detected.");
 				const [row] = await db
 					.insert(careerTranscript)
 					.values({
