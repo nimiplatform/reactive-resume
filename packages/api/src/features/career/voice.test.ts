@@ -97,6 +97,51 @@ describe("career voice transcription", () => {
 		expect(mocks.insert).not.toHaveBeenCalled();
 	});
 
+	it.each(["audio/ogg", "audio/webm", "audio/mp4"])(
+		"rejects unsupported audio format %s at schema validation before recording usage",
+		async (mimeType) => {
+			await expect(
+				client.transcribe({
+					...input(),
+					audio: new File([audioBytes], "answer.bin", { type: mimeType }),
+				}),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			expect(mocks.requireApplication).not.toHaveBeenCalled();
+			expect(mocks.provider).not.toHaveBeenCalled();
+			expect(mocks.record).not.toHaveBeenCalled();
+			expect(mocks.uploadArtifact).not.toHaveBeenCalled();
+			expect(mocks.submit).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each([
+		["audio/wav", "audio/wav"],
+		["audio/x-wav", "audio/wav"],
+		["audio/wave", "audio/wav"],
+		["audio/mpeg", "audio/mpeg"],
+		["audio/mp3", "audio/mpeg"],
+		["audio/flac", "audio/flac"],
+	] as const)("accepts supported audio format %s and normalizes upload MIME to %s", async (inputMime, expectedMime) => {
+		mocks.uploadArtifact.mockResolvedValue({
+			artifactId: "uploaded-audio",
+			mimeType: expectedMime,
+			sizeBytes: audioBytes.byteLength,
+		});
+		await expect(
+			client.transcribe({
+				...input(),
+				audio: new File([audioBytes], "answer.audio", { type: inputMime }),
+			}),
+		).resolves.toEqual({
+			id: "saved-transcript",
+			text: "I led the warehouse migration.",
+		});
+		expect(mocks.uploadArtifact).toHaveBeenCalledExactlyOnceWith({
+			bytes: audioBytes,
+			mimeType: expectedMime,
+		});
+	});
+
 	it.each(["untested", "no transcription slot", "unoffered model", "substituted", "foreign application"])(
 		"rejects %s context without sending audio or saving a transcript",
 		async (kind) => {

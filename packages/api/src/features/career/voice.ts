@@ -19,11 +19,28 @@ import { createAiUsage, recordInferenceAttempt } from "../ai/usage";
 import { assertApplicationVersion } from "../applications/service";
 import { requireCareerApplication } from "./service";
 
-function transcribeUploadMimeType(mimeType: string): "audio/wav" | "audio/mpeg" | "audio/flac" {
+const TRANSCRIBE_UPLOAD_MIME_TYPES = {
+	"audio/wav": "audio/wav",
+	"audio/x-wav": "audio/wav",
+	"audio/wave": "audio/wav",
+	"audio/mpeg": "audio/mpeg",
+	"audio/mp3": "audio/mpeg",
+	"audio/flac": "audio/flac",
+} as const;
+
+type TranscribeUploadMime = keyof typeof TRANSCRIBE_UPLOAD_MIME_TYPES;
+type CanonicalTranscribeUploadMime = (typeof TRANSCRIBE_UPLOAD_MIME_TYPES)[TranscribeUploadMime];
+
+const ALLOWED_TRANSCRIBE_AUDIO_MIMES = Object.keys(TRANSCRIBE_UPLOAD_MIME_TYPES) as [
+	TranscribeUploadMime,
+	...TranscribeUploadMime[],
+];
+
+function transcribeUploadMimeType(mimeType: string): CanonicalTranscribeUploadMime {
 	const normalized = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
-	if (normalized === "audio/wav" || normalized === "audio/x-wav" || normalized === "audio/wave") return "audio/wav";
-	if (normalized === "audio/mpeg" || normalized === "audio/mp3") return "audio/mpeg";
-	if (normalized === "audio/flac") return "audio/flac";
+	if (Object.hasOwn(TRANSCRIBE_UPLOAD_MIME_TYPES, normalized)) {
+		return TRANSCRIBE_UPLOAD_MIME_TYPES[normalized as TranscribeUploadMime];
+	}
 	throw new Error(`Unsupported transcription audio MIME type: ${mimeType}`);
 }
 
@@ -95,7 +112,7 @@ export const careerVoiceRouter = {
 				audio: z
 					.file()
 					.max(2 * 1024 * 1024)
-					.mime(["audio/webm", "audio/mp4", "audio/mpeg", "audio/mp3", "audio/wav", "audio/ogg", "audio/flac"]),
+					.mime(ALLOWED_TRANSCRIBE_AUDIO_MIMES),
 			}),
 		)
 		.output(z.object({ id: z.string(), text: z.string() }))
