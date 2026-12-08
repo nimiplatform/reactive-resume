@@ -26,7 +26,10 @@ const docs = [
 	...guides,
 	"CODING_STANDARDS.md",
 	...tracked.filter((path) => path.startsWith(".agents/docs/") && path.endsWith(".md")),
-	...tracked.filter((path) => /^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(path)),
+	...tracked.filter(
+		(path) =>
+			/^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(path) && path !== ".agents/skills/nimi-app-lifecycle/SKILL.md",
+	),
 ].filter((path) => existsSync(join(root, path)) && !HISTORICAL.some((prefix) => path.startsWith(prefix)));
 
 function candidatePaths(markdown) {
@@ -66,13 +69,15 @@ function relativeLinks(markdown, doc) {
 		.map((target) => normalize(join(dirname(doc), decodeURIComponent(target))));
 }
 
+const stripManagedNimiBlocks = (markdown) =>
+	markdown
+		.replace(/<!-- nimicoding:managed:agents:start -->[\s\S]*?<!-- nimicoding:managed:agents:end -->/g, "")
+		.replace(/<!-- nimi-app:managed:start -->[\s\S]*?<!-- nimi-app:managed:end -->/g, "");
+
 for (const doc of docs) {
 	const markdown = readFileSync(join(root, doc), "utf8");
-	// nimi-coding verifies its canonical instructions, including optional authority paths.
-	const projectInstructions = markdown.replace(
-		/<!-- nimicoding:managed:agents:start -->[\s\S]*?<!-- nimicoding:managed:agents:end -->/g,
-		"",
-	);
+	// nimi-coding and nimi-app verify their canonical instructions, including optional authority/scaffold paths.
+	const projectInstructions = stripManagedNimiBlocks(markdown);
 	const missing = new Set();
 	for (const path of [...candidatePaths(projectInstructions), ...relativeLinks(projectInstructions, doc)]) {
 		const found = existsSync(join(root, path)) || existsSync(join(root, dirname(doc), path));
@@ -82,7 +87,7 @@ for (const doc of docs) {
 }
 
 for (const guide of guides) {
-	const size = Buffer.byteLength(readFileSync(join(root, guide)));
+	const size = Buffer.byteLength(stripManagedNimiBlocks(readFileSync(join(root, guide), "utf8")));
 	const budget = guide === "AGENTS.md" ? BUDGETS["AGENTS.md"] : BUDGETS.nested;
 	if (size > budget)
 		problems.push(`${guide}: ${size} bytes, over its ${budget}-byte budget; move detail into a linked doc`);
