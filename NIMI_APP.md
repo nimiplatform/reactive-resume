@@ -10,6 +10,14 @@ Open **Dashboard** and choose **Start blank**, **Try a sample** or **Import**. E
 
 Open **Model settings** and choose a text model. In the editor, open **Assistant**, enable the materials you want to share and describe the change. The consent dialog identifies the destination. Review the wording and cited evidence before accepting a suggestion into a copy. A cloud model receives the selected material through Nimi. Voice practice has separate transcription and speech selections.
 
+## Edit one resume in your browser
+
+Keep Reactive Resume open on your PC and sign in to the business account that owns the resume. In the browser, sign in to Nimi and choose **Request connection**. Open the resume in the desktop editor, choose **Connect a browser**, compare the request number and allow it.
+
+For one hour, signed-in sessions of that Web App source under your Nimi account can read this entire document, edit its headline and summary, and download a PDF. The writing assistant asks before sending the headline and summary to your selected model. **Use this wording** puts the suggestion in your draft. **Save on PC** writes the changes to the original document. If another editor saves first, review the newer version before saving your draft.
+
+Choose **End browser access** in the desktop editor to revoke access. Closing the desktop app or ending its business account session also ends access. Keep using the desktop editor for the other sections, templates, applications and publishing.
+
 ## Storage and sharing
 
 The PC stores resumes and uploads in a PostgreSQL workspace under `%APPDATA%/Reactive Resume/` on Windows or `~/Library/Application Support/Reactive Resume/` on macOS. Development and imported installations have separate host profiles. Use JSON export and import to move documents between them.
@@ -18,6 +26,6 @@ To publish, open **Share** and enter the HTTPS origin of a Reactive Resume insta
 
 ## Availability and help
 
-The Windows development workspace has been used to save a resume, apply a model suggestion to a copy, export and re-import a three-page PDF, transcribe a recorded interview answer and play a synthesized question. An installed Windows package needs the official Nimi Runtime service. The hosted browser entry currently provides Nimi sign-in. Independent Reactive Resume login and access to PC documents from that browser are pending. Direct audio-file analysis in the assistant returned a provider timeout during verification. macOS and publication to an external instance have not been tested.
+For desktop editing, keep Nimi Home and its Runtime available on the same PC. Voice practice needs separate transcription and speech models. If the browser cannot find a resume service, open the desktop app and check in Nimi Home that this Web App can request, read and save a selected resume.
 
 Reactive Resume is by Amruth Pillai and contributors, under the MIT License. [User guide](https://docs.rxresu.me) · [Nimi edition support](https://github.com/nimiplatform/reactive-resume/issues)

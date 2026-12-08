@@ -1,18 +1,40 @@
+schema_version: 2
 manifest_role: submitted-input
 profile: standalone
 app_id: io.github.nimiplatform.reactive-resume
 public_slug: reactive-resume
-display_name: Reactive Resume
-version: 6.1.2
+carriers:
+  - native
+  - web
+locales:
+  en:
+    display_name: Reactive Resume
+    summary: Build a resume in the page editor, organize application materials and ask your chosen Nimi model to suggest edits grounded in your experience.
+  zh:
+    display_name: Reactive Resume
+    summary: 在页面编辑器里整理经历和求职材料，使用选定的 Nimi 模型，根据简历已有内容起草修改建议。
+surface_tone: auto
+access_mode: auth-required
 app_access:
   - runtime.consume
   - integration.consume
   - integration.provide
-capability_contract_refs:
-  - text.generate
-  - audio.transcribe
-  - audio.synthesize
-required_standardized_feature_refs: []
+ai_slots:
+  - slot_id: main
+    capability_contract: text.generate
+    label: Writing & Assistant
+    description: Primary text model for resume editing, cover letters, and career assistant suggestions.
+    required: true
+  - slot_id: transcribe
+    capability_contract: audio.transcribe
+    label: Speech Transcription
+    description: Optional model for transcribing spoken answers in interview practice.
+    required: false
+  - slot_id: speech
+    capability_contract: audio.synthesize
+    label: Read-Aloud Speech
+    description: Optional speech model and voice for reading interview practice questions aloud.
+    required: false
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:6093
@@ -35,6 +57,19 @@ storage_policy:
     - path_pattern: "~/Library/Application Support/Reactive Resume/"
       purpose: Resume database, uploaded files and workspace preferences on macOS
       expected_size_band: Varies with documents, attachments and revision history
+build:
+  output_dir: dist-web
+  build_command: pnpm run build:web:release
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/reactive-resume-shell-win32-x64
+      runtime_entry: payload/reactive-resume-shell.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/reactive-resume-shell-darwin-arm64
+      runtime_entry: payload/reactive-resume-shell.app/Contents/MacOS/reactive-resume-shell
+      build_command: pnpm run build:electron:production
 safety_profile:
   intended_audience: general
   content_descriptors: [unmoderated-shared-content]
@@ -65,7 +100,6 @@ safety_profile:
     sensitive_data_categories: [contacts, financial]
   high_impact_decision_uses: []
 metadata:
-  summary: Build a resume, tailor a cover letter, prepare for interviews and share a reviewed application.
   icon: apps/web/public/pwa-512x512.png
   release_notes: README.md
   author: Amruth Pillai and the Reactive Resume contributors
@@ -80,9 +114,7 @@ metadata:
     brand: { accent_color: "#28683E", surface_tone: light }
     locales:
       en:
-        display_name: Reactive Resume
         tagline: Write a resume and review every suggested change.
-        summary: Build a resume in the page editor, organize application materials and ask your chosen Nimi model to suggest edits grounded in your experience.
         highlights:
           - id: editor
             title: Edit alongside the page
@@ -93,9 +125,7 @@ metadata:
             description: Inspect the original and proposed text before applying an assistant suggestion.
             showcase_id: assistant
       zh:
-        display_name: Reactive Resume
         tagline: 一边排版简历，一边审阅每条修改建议。
-        summary: 在页面编辑器里整理经历和求职材料，使用选定的 Nimi 模型，根据简历已有内容起草修改建议。
         introduction_file: NIMI_APP.zh.md
         highlights:
           - id: editor
@@ -112,8 +142,8 @@ metadata:
         alt:
           { en: Reactive Resume beside a fictional game developer resume, zh: Reactive Resume 标识与虚构游戏开发者简历 }
       hero_banner:
-        default: assets/storefront/hero.webp
-        focal_point: { x: 0.65, y: 0.5 }
+        default: assets/storefront/hero-document.webp
+        focal_point: { x: 0.75, y: 0.5 }
         alt: { en: The resume editor with its section outline and document preview, zh: 简历编辑器的栏目目录与页面预览 }
       showcase:
         - id: editor
@@ -141,3 +171,15 @@ metadata:
               zh: 助手通过 Nimi 为虚构简历生成了中文摘要建议。,
             }
           alt: { en: A Chinese assistant suggestion alongside the original resume, zh: 中文修改提案与原始简历并排显示 }
+        - id: browser-editor
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          default: assets/storefront/browser-editor.png
+          title: { en: Review a summary in your browser, zh: 在浏览器审阅摘要建议 }
+          caption:
+            en: The browser shows a fictional three-page resume selected on the PC and a model suggestion awaiting review.
+            zh: 浏览器显示主电脑上选定的三页虚构简历，以及等待审阅的模型建议。
+          alt:
+            en: A job headline and summary on the left, an assistant suggestion below and the resume pages beside them.
+            zh: 左侧是职位标题、职业摘要和助手建议，右侧为简历实际分页预览。
