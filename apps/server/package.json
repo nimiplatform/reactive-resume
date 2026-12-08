@@ -93,9 +93,9 @@
 		"unique-names-generator": "^4.7.1",
 		"uuid": "^14.0.3",
 		"zod": "catalog:",
-		"@nimiplatform/sdk": "^0.24.0-rc.14",
-		"@nimiplatform/sdk-adapter-vercel-ai": "0.8.0-rc.6",
-		"@nimiplatform/kit": "^0.24.0-rc.23",
+		"@nimiplatform/sdk": "^0.24.0-rc.20",
+		"@nimiplatform/sdk-adapter-vercel-ai": "^0.8.0-rc.9",
+		"@nimiplatform/kit": "^0.24.0-rc.32",
 		"word-extractor": "1.0.4"
 	},
 	"devDependencies": {

@@ -83,9 +83,12 @@ overrides:
   # Keep Better Auth and its plugins on one core peer graph after infra's utils update.
   "@better-auth/utils": 0.5.1
   "@modelcontextprotocol/client@>=2.0.0 <2.2.0": ^2.2.0
-  "@nimiplatform/app-tools": "file:.nimi/local/packages/nimiplatform-app-tools-0.16.0-rc.30.tgz"
-  "@nimiplatform/sdk": "file:.nimi/local/packages/nimiplatform-sdk-0.24.0-rc.15.tgz"
-  "@nimiplatform/sdk-adapter-vercel-ai": "file:.nimi/local/packages/nimiplatform-sdk-adapter-vercel-ai-0.8.0-rc.6.tgz"
+  "@nimiplatform/app-shell": "file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-shell-0.24.0-rc.32.tgz"
+  "@nimiplatform/app-tools": "file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-app-tools-0.16.0-rc.37.tgz"
+  "@nimiplatform/kit": "file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-0.24.0-rc.32.tgz"
+  "@nimiplatform/kit-protected-local-win32-x64": "file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-kit-protected-local-win32-x64-0.24.0-rc.32.tgz"
+  "@nimiplatform/sdk": "file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-sdk-0.24.0-rc.20.tgz"
+  "@nimiplatform/sdk-adapter-vercel-ai": "file:../../.local/nimi-packages/dev-v7-wave-r6/nimiplatform-sdk-adapter-vercel-ai-0.8.0-rc.9.tgz"
   dompurify@<3.4.17: ^3.4.17
   esbuild@>=0.17.0 <0.28.1: ^0.28.1
   next@<16.3.8: 16.3.8

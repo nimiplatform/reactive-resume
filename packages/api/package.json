@@ -84,9 +84,9 @@
 		"zod": "catalog:",
 		"mdast-util-from-markdown": "catalog:",
 		"htmlparser2": "catalog:",
-		"@nimiplatform/sdk-adapter-vercel-ai": "0.8.0-rc.6",
-		"@nimiplatform/sdk": "^0.24.0-rc.14",
-		"@nimiplatform/kit": "^0.24.0-rc.23",
+		"@nimiplatform/sdk-adapter-vercel-ai": "^0.8.0-rc.9",
+		"@nimiplatform/sdk": "^0.24.0-rc.20",
+		"@nimiplatform/kit": "^0.24.0-rc.32",
 		"word-extractor": "1.0.4"
 	},
 	"devDependencies": {

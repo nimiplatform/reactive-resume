@@ -94,8 +94,9 @@
 		"usehooks-ts": "^3.1.1",
 		"zod": "catalog:",
 		"zustand": "^5.1.0",
-		"@nimiplatform/sdk": "^0.24.0-rc.14",
-		"@nimiplatform/kit": "^0.24.0-rc.23"
+		"@nimiplatform/app-shell": "^0.24.0-rc.32",
+		"@nimiplatform/sdk": "^0.24.0-rc.20",
+		"@nimiplatform/kit": "^0.24.0-rc.32"
 	},
 	"devDependencies": {
 		"@babel/core": "^7.29.16",
@@ -118,6 +119,6 @@
 		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vite-plus": "catalog:",
-		"@nimiplatform/app-tools": "^0.16.0-rc.30"
+		"@nimiplatform/app-tools": "^0.16.0-rc.37"
 	}
 }

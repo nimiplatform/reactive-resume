@@ -81,7 +81,7 @@
 		"@commitlint/config-conventional": "^21.3.0",
 		"@dotenvx/dotenvx": "^2.38.2",
 		"@electron/packager": "^20.3.0",
-		"@nimiplatform/app-tools": "^0.16.0-rc.30",
+		"@nimiplatform/app-tools": "^0.16.0-rc.37",
 		"@nimiplatform/nimi-coding": "0.7.1",
 		"@playwright/test": "^1.65.1",
 		"@reactive-resume/config": "workspace:*",
@@ -114,8 +114,9 @@
 	},
 	"main": "dist-electron/main.js",
 	"dependencies": {
-		"@nimiplatform/kit": "^0.24.0-rc.23",
-		"@nimiplatform/sdk": "^0.24.0-rc.14"
+		"@nimiplatform/app-shell": "^0.24.0-rc.32",
+		"@nimiplatform/kit": "^0.24.0-rc.32",
+		"@nimiplatform/sdk": "^0.24.0-rc.20"
 	},
 	"optionalDependencies": {
 		"@embedded-postgres/windows-x64": "catalog:",
