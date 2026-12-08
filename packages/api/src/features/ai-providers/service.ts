@@ -98,7 +98,8 @@ async function serverProvider(userId: string, reader: DbOrTx = db) {
 	return {
 		...toResponse(row),
 		voiceModels: selection.voiceModels,
-		configRef: selection.configRef,
+		transcribeSelection: selection.transcribeSelection,
+		speechSelection: selection.speechSelection,
 		recipientVersion: recipientVersion(row, selection.binding),
 		apiKey: "",
 		baseURL: values.baseUrl ?? "",
@@ -117,7 +118,12 @@ export const aiProvidersService = {
 	list: async (input: { userId: string }) => {
 		const current = await serverProvider(input.userId);
 		if (!current) return [];
-		const { apiKey: _apiKey, configRef: _configRef, ...response } = current;
+		const {
+			apiKey: _apiKey,
+			transcribeSelection: _transcribeSelection,
+			speechSelection: _speechSelection,
+			...response
+		} = current;
 		return [response];
 	},
 	assertAvailable: assertProviderAvailable,

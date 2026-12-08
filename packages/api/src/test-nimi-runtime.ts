@@ -5,7 +5,7 @@ import { withResumeRuntime } from "./features/ai/runtime";
 export function testResumeRuntime() {
 	const controller = new AbortController();
 	const state = { available: true, label: "Fixture model" };
-	const record = { configRef: "test-record", name: "Test configuration", revision: "1", isDefault: true };
+	const record = { slotId: "main", revision: "1" };
 	const unused = (): Promise<never> => {
 		return Promise.reject(new Error("Unexpected Runtime operation in this test."));
 	};
@@ -23,6 +23,7 @@ export function testResumeRuntime() {
 				return Promise.resolve({ config: null, revision: record.revision, effectiveSelections: [] });
 			return Promise.resolve({
 				record: { ...record },
+				records: [{ ...record }],
 				config: null,
 				revision: record.revision,
 				effectiveSelections: [
@@ -39,7 +40,6 @@ export function testResumeRuntime() {
 								implementation: { implementationId: "fixture", driverId: "fixture", driverDialect: "fixture" },
 								implementationSupportedFeatures: [],
 								configuredFeatures: [],
-								textBehaviors: [],
 								state: "ready",
 								reasons: [],
 							},

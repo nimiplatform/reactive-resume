@@ -1,2 +1,230 @@
 @import "../index.css";
-@import "@nimiplatform/kit/ui/styles.css";
+.rr-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: 10px;
+	min-height: 40px;
+	padding: 6px 18px;
+	border-bottom: 1px solid var(--color-line, #dfdeda);
+	color: var(--color-ink, #1c1b15);
+	background: var(--color-surface, #fefdfc);
+}
+.rr-shell-status {
+	padding: 24px;
+	color: var(--color-ink-2, #4f4d47);
+	font-size: 14px;
+}
+.rr-brand {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	margin-right: auto;
+	font-weight: 650;
+}
+.rr-brand img {
+	width: 26px;
+	height: 26px;
+}
+.rr-toolbar button,
+.rr-workspace button,
+.rr-connect button {
+	cursor: pointer;
+}
+.rr-toolbar button:disabled,
+.rr-workspace button:disabled,
+.rr-connect button:disabled {
+	opacity: 0.52;
+	cursor: default;
+}
+.rr-browser-access {
+	position: relative;
+}
+.rr-browser-access section {
+	position: absolute;
+	right: 0;
+	top: calc(100% + 8px);
+	width: min(360px, 80vw);
+	z-index: 8;
+	padding: 20px;
+	border: 1px solid var(--color-line, #dfdeda);
+	border-radius: 12px;
+	background: var(--color-surface, #fefdfc);
+}
+.rr-browser-access h2,
+.rr-workspace h2 {
+	font-weight: 620;
+	font-size: 18px;
+}
+.rr-browser-access p,
+.rr-connect p,
+.rr-assistant p {
+	margin: 10px 0;
+	line-height: 1.6;
+}
+.rr-connect {
+	max-width: 510px;
+	margin: clamp(40px, 12vh, 120px) auto;
+	padding: 0 24px;
+	color: var(--color-ink, #1c1b15);
+}
+.rr-connect h1,
+.rr-document-heading h1 {
+	font-family: "Instrument Serif", Georgia, serif;
+	font-size: clamp(28px, 3vw, 42px);
+	line-height: 1.15;
+	margin: 14px 0;
+}
+.rr-connect form {
+	display: grid;
+	gap: 14px;
+	margin-top: 26px;
+}
+.rr-connect form > button {
+	justify-self: start;
+}
+.rr-workspace {
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	color: var(--color-ink, #1c1b15);
+	background: var(--color-bg, #f8f7f3);
+}
+.rr-document-heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding: 16px 26px;
+	border-bottom: 1px solid var(--color-line, #dfdeda);
+}
+.rr-document-heading h1 {
+	margin: 3px 0;
+}
+.rr-document-heading p,
+.rr-status {
+	color: var(--color-ink-2, #4f4d47);
+	font-size: 13px;
+}
+.rr-actions {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.rr-actions button,
+.rr-connect form > button,
+.rr-assistant button {
+	padding: 8px 13px;
+	border: 1px solid var(--color-control-border, #888680);
+	border-radius: 8px;
+	font-weight: 560;
+}
+button.rr-primary {
+	background: var(--color-accent, #337344);
+	border-color: var(--color-accent, #337344);
+	color: var(--color-on-accent, #fff);
+}
+.rr-spread {
+	display: grid;
+	grid-template-columns: minmax(290px, 34%) minmax(0, 1fr);
+	min-height: 0;
+	flex: 1;
+}
+.rr-writing {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 24px;
+	overflow: auto;
+	background: var(--color-surface, #fefdfc);
+	border-right: 1px solid var(--color-line, #dfdeda);
+}
+.rr-writing label,
+.rr-connect label,
+.rr-browser-access label {
+	display: grid;
+	gap: 6px;
+	font-size: 14px;
+	font-weight: 600;
+}
+.rr-writing input,
+.rr-connect input,
+.rr-browser-access input,
+.rr-prose {
+	width: 100%;
+	padding: 9px 11px;
+	border: 1px solid var(--color-control-border, #888680);
+	border-radius: 7px;
+	background: var(--color-raised, #fff);
+	color: inherit;
+	font-weight: 400;
+}
+.rr-prose {
+	min-height: 155px;
+	line-height: 1.6;
+}
+.rr-preview {
+	padding: 22px 12px;
+	overflow: auto;
+	min-width: 0;
+	background: var(--color-sunken, #f0efeb);
+}
+.rr-assistant {
+	border-top: 1px solid var(--color-line, #dfdeda);
+	padding-top: 16px;
+	display: grid;
+	gap: 10px;
+	justify-items: start;
+}
+.rr-assistant .rr-link,
+.rr-link {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	align-self: start;
+	border: 0;
+	padding: 4px 0;
+}
+.rr-proposal {
+	line-height: 1.55;
+}
+.rr-proposal p {
+	white-space: pre-wrap;
+}
+@media (max-width: 800px) {
+	.rr-document-heading {
+		padding: 12px 18px;
+	}
+	.rr-writing {
+		padding: 16px;
+	}
+	.rr-spread {
+		grid-template-columns: minmax(255px, 41%) minmax(0, 1fr);
+	}
+}
+@media (max-width: 620px) {
+	.rr-toolbar {
+		gap: 8px;
+		padding: 6px 9px;
+	}
+	.rr-spread {
+		display: flex;
+		flex-direction: column;
+		overflow: auto;
+	}
+	.rr-writing,
+	.rr-preview {
+		overflow: visible;
+	}
+	.rr-preview {
+		overflow-x: auto;
+	}
+	.rr-writing {
+		border: 0;
+	}
+	.rr-brand {
+		font-size: 13px;
+	}
+}

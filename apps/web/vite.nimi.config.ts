@@ -1,8 +1,15 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { nimiAppVitePlugin } from "@nimiplatform/app-tools/vite";
 import { defineConfig, mergeConfig, type ViteBuilder } from "vite-plus";
 import base from "./vite.config";
 
-export function resumeRenderer(entry: "desktop" | "web") {
+const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
+
+export function resumeRenderer(entry: "desktop" | "web", nimiPluginOptions?: Parameters<typeof nimiAppVitePlugin>[0]) {
+	const outDir = path.resolve(repoRoot, entry === "desktop" ? "dist/renderer" : "dist-web");
 	const config = mergeConfig(base, {
+		...(entry === "desktop" ? { base: "/" } : {}),
 		define: { __NIMI_RESUME__: "true" },
 		builder: {
 			buildApp: async (builder: ViteBuilder) => {
@@ -12,6 +19,10 @@ export function resumeRenderer(entry: "desktop" | "web") {
 			},
 		},
 		plugins: [
+			nimiAppVitePlugin({
+				root: repoRoot,
+				...nimiPluginOptions,
+			}),
 			{
 				name: "reactive-resume-nimi-entry",
 				transformIndexHtml: {
@@ -21,7 +32,7 @@ export function resumeRenderer(entry: "desktop" | "web") {
 			},
 		],
 		resolve: { dedupe: ["react", "react-dom", "react/jsx-runtime"] },
-		build: { emptyOutDir: true, outDir: entry === "desktop" ? "../../dist/renderer" : "../../dist-web" },
+		build: { emptyOutDir: true, outDir },
 	});
 	if (config.server) {
 		delete config.server.proxy;

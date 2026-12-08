@@ -19,6 +19,14 @@ import { createAiUsage, recordInferenceAttempt } from "../ai/usage";
 import { assertApplicationVersion } from "../applications/service";
 import { requireCareerApplication } from "./service";
 
+function transcribeUploadMimeType(mimeType: string): "audio/wav" | "audio/mpeg" | "audio/flac" {
+	const normalized = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
+	if (normalized === "audio/wav" || normalized === "audio/x-wav" || normalized === "audio/wave") return "audio/wav";
+	if (normalized === "audio/mpeg" || normalized === "audio/mp3") return "audio/mpeg";
+	if (normalized === "audio/flac") return "audio/flac";
+	throw new Error(`Unsupported transcription audio MIME type: ${mimeType}`);
+}
+
 const procedure = protectedProcedure.use(aiVoiceRateLimit);
 
 /** The connection for one voice job, refused unless it offers that model (see `AI_VOICE_MODELS`). */
@@ -115,16 +123,23 @@ export const careerVoiceRouter = {
 				const scope = resumeRuntime();
 				const lifetime = AbortSignal.any([scope.signal, AbortSignal.timeout(60_000), ...(signal ? [signal] : [])]);
 				await recordInferenceAttempt(connection.usage, "nimi", input.model, lifetime);
+				const uploadMime = transcribeUploadMimeType(input.audio.type);
+				const uploaded = await scope.ai.artifacts.upload({
+					bytes: audio,
+					mimeType: uploadMime,
+				});
+				lifetime.throwIfAborted();
+				const transcribeSelection = connection.captured.transcribeSelection;
 				const submitted = await scope.ai.scenarioJobs.submit(
 					{
 						type: "speech-transcribe",
-						audioSource: { type: "bytes", bytes: audio },
-						mimeType: input.audio.type,
+						mimeType: uploaded.mimeType,
 						language: "",
 						prompt: "",
 						responseFormat: "",
+						inputs: [{ role: "source", mediaKind: "audio", ref: { artifactId: uploaded.artifactId } }],
 					},
-					{ configRef: connection.captured.configRef },
+					...(transcribeSelection ? [{ selection: transcribeSelection }] : []),
 				);
 				const result = await observeRuntimeSpeechTranscribe({
 					runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.ai) },
@@ -216,7 +231,11 @@ export const careerVoiceRouter = {
 			try {
 				const scope = resumeRuntime();
 				const lifetime = AbortSignal.any([scope.signal, AbortSignal.timeout(30_000), ...(signal ? [signal] : [])]);
-				const catalog = await scope.aiConfig.listOptions({ kind: "preset-voices" });
+				const speechSelection = connection.captured.speechSelection;
+				const catalog = await scope.aiConfig.listOptions({
+					kind: "preset-voices",
+					...(speechSelection?.slotId ? { slotId: speechSelection.slotId } : {}),
+				});
 				lifetime.throwIfAborted();
 				if (catalog.kind !== "preset-voices")
 					throw new ORPCError("BAD_GATEWAY", { message: "Nimi returned an unexpected voice catalog." });
@@ -236,7 +255,7 @@ export const careerVoiceRouter = {
 						timingMode: "none",
 						voiceRenderHints: null,
 					},
-					{ configRef: connection.captured.configRef },
+					...(speechSelection ? [{ selection: speechSelection }] : []),
 				);
 				stage = "finish reading this question";
 				const result = await observeRuntimeSpeechSynthesize({

@@ -1,6 +1,7 @@
 import type { EditorMode } from "@/features/resume/editor/store";
 import { t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
+import { useContext } from "react";
 import { IconButton } from "@reactive-resume/ui/components/icon-button";
 import { TabsList, TabsTrigger } from "@reactive-resume/ui/components/tabs";
 import { cn } from "@reactive-resume/utils/style";
@@ -12,6 +13,8 @@ import { DownloadButtons, EditorBarFrame } from "@/features/resume/editor/chrome
 import { useEditorMode } from "@/features/resume/editor/use-editor-mode";
 import { preloadDocumentExport, useResumeExport } from "@/features/resume/export/use-resume-export";
 import { ResumeDownloadMenu } from "@/features/resume/share/download-menu";
+import { ResumeModelSettingsContext } from "@/features/settings/ai/model-settings-context";
+import { DesktopDocumentAccess } from "@/nimi/desktop-document-access";
 
 type EditorBarProps = {
 	layout: "desktop" | "tablet" | "mobile";
@@ -27,6 +30,7 @@ export function EditorBar({ layout, pinnable }: EditorBarProps) {
 	// Download needs a connection.
 	const offline = useResumeStore((state) => state.saveStatus === "offline");
 	const resume = useCurrentResume();
+	const desktop = useContext(ResumeModelSettingsContext);
 	const { onDownloadPDF, isExporting } = useResumeExport(resume);
 	const [, setMode] = useEditorMode();
 
@@ -39,6 +43,7 @@ export function EditorBar({ layout, pinnable }: EditorBarProps) {
 			history={<UndoRedo />}
 			historyInPanel
 		>
+			{desktop && <DesktopDocumentAccess key={resume.id} id={resume.id} zh={navigator.language.startsWith("zh")} />}
 			<DownloadButtons
 				busy={isExporting}
 				onDownload={() => void onDownloadPDF()}

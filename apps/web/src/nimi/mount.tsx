@@ -1,12 +1,18 @@
-import type { NimiAppScope, NimiAppSession } from "@nimiplatform/kit/core/app-session";
-import { NimiAppAccessGate, NimiAppSessionProvider } from "@nimiplatform/kit/auth/app";
-import { AppModelConfigSurface } from "@nimiplatform/kit/features/model-config";
-import { NimiThemeProvider, TooltipProvider } from "@nimiplatform/kit/ui";
-import { NimiAppChrome } from "@nimiplatform/kit/ui/app-chrome";
+import {
+	getNimiShell,
+	waitForNimiShell,
+	type NimiAppScope,
+	type NimiAppSessionSnapshot,
+	type NimiShellElement,
+} from "@nimiplatform/app-shell";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ResumeModelSettingsContext } from "../features/settings/ai/model-settings-context";
+import { clearBusinessBinding, observeShellSignOut } from "./business-binding";
+import { DesktopShellInvokeContext, type DesktopShellInvoke } from "./desktop-bridge-context";
 import "./styles.css";
+
+const BrowserEditor = lazy(() => import("./browser-editor"));
 
 const Product = lazy(async () => {
 	const [{ RouterProvider, createHashHistory }, { getRouter }, { receivePostingCapture }, { trackInputModality }] =
@@ -19,18 +25,21 @@ const Product = lazy(async () => {
 	trackInputModality();
 	receivePostingCapture();
 	return {
-		default: function ResumeWorkspace({ desktop }: { desktop: boolean }) {
+		default: function ResumeWorkspace({
+			invokeDesktopCommand,
+		}: {
+			invokeDesktopCommand?: DesktopShellInvoke | undefined;
+		}) {
 			const [router, setRouter] = useState<Awaited<ReturnType<typeof getRouter>>>();
 			const [error, setError] = useState<string>();
 			useEffect(() => {
 				let active = true;
 				const open = async () => {
-					if (desktop) {
-						const { invokeShell } = await import("@nimiplatform/kit/shell/renderer/bridge");
-						const result = await invokeShell<{ ready: boolean; message?: string }>("resume.workspace", {});
+					if (invokeDesktopCommand) {
+						const result = await invokeDesktopCommand<{ ready: boolean; message?: string }>("resume.workspace", {});
 						if (!result.ready) throw new Error(result.message);
 					}
-					return getRouter(desktop ? createHashHistory() : undefined);
+					return getRouter(createHashHistory());
 				};
 				void open().then(
 					(value) => {
@@ -43,107 +52,152 @@ const Product = lazy(async () => {
 				return () => {
 					active = false;
 				};
-			}, [desktop]);
+			}, [invokeDesktopCommand]);
 			if (error) return <p role="alert">{error}</p>;
 			return router ? <RouterProvider router={router} /> : null;
 		},
 	};
 });
 
-const language = navigator.language.startsWith("zh") ? "zh" : "en";
-const title = language === "zh" ? "模型设置" : "Model settings";
+const zh = navigator.language.toLowerCase().startsWith("zh");
 
-function Workspace({ scope, desktop = false }: { scope: NimiAppScope | null; desktop?: boolean }) {
-	const [settings, setSettings] = useState(false);
+function useNimiShellState(carrier: "desktop" | "web") {
+	const [state, setState] = useState<{
+		shell: NimiShellElement | null;
+		snapshot: NimiAppSessionSnapshot | null;
+		scope: NimiAppScope | null;
+		viewKey: string | null;
+	}>(() => {
+		const shell = getNimiShell();
+		const snapshot = shell?.snapshot ?? null;
+		const scope = shell?.scope ?? null;
+		const viewKey =
+			snapshot?.webView?.viewKey ??
+			(snapshot?.runtime.status === "connected" ? snapshot.runtime.scope.viewKey : (scope?.viewKey ?? null));
+		return { shell, snapshot, scope, viewKey };
+	});
+
+	useEffect(() => {
+		const controller = new AbortController();
+		let attached: NimiShellElement | null = null;
+		let unobserveSignOut: (() => void) | null = null;
+
+		const sync = (shell: NimiShellElement, explicitViewKey?: string | null) => {
+			const snapshot = shell.snapshot;
+			const scope = shell.scope;
+			const viewKey =
+				explicitViewKey ??
+				snapshot.webView?.viewKey ??
+				(snapshot.runtime.status === "connected" ? snapshot.runtime.scope.viewKey : (scope?.viewKey ?? null));
+			setState({ shell, snapshot, scope, viewKey });
+		};
+		const onStateChange = () => {
+			if (attached) sync(attached);
+		};
+		const onScopeChange = (
+			event: CustomEvent<{ readonly scope: NimiAppScope | null; readonly viewKey: string | null }>,
+		) => {
+			if (attached) sync(attached, event.detail?.viewKey);
+		};
+
+		void waitForNimiShell({ signal: controller.signal, timeoutMs: 0 })
+			.then((shell) => {
+				if (controller.signal.aborted) return;
+				attached = shell;
+				sync(shell);
+				shell.addEventListener("nimi:state-change", onStateChange);
+				shell.addEventListener("nimi:scope-change", onScopeChange);
+				if (carrier === "web") {
+					unobserveSignOut = observeShellSignOut(shell);
+				}
+			})
+			.catch(() => undefined);
+
+		return () => {
+			controller.abort();
+			unobserveSignOut?.();
+			if (attached) {
+				attached.removeEventListener("nimi:state-change", onStateChange);
+				attached.removeEventListener("nimi:scope-change", onScopeChange);
+			}
+		};
+	}, [carrier]);
+
+	return state;
+}
+
+function ResumeShellFrame({
+	carrier,
+	invokeDesktopCommand,
+}: {
+	carrier: "desktop" | "web";
+	invokeDesktopCommand?: DesktopShellInvoke | undefined;
+}) {
+	const desktop = carrier === "desktop";
+	const { shell, snapshot, scope, viewKey } = useNimiShellState(carrier);
+	const identitySignal = snapshot?.identity.status === "signed-in" ? snapshot.identity.signal : null;
+	const openModels = scope ? () => (shell ?? getNimiShell())?.openModelDrawer("main") : null;
+
+	const endWebSession = () => {
+		clearBusinessBinding();
+		const activeShell = shell ?? getNimiShell();
+		if (activeShell?.session?.account.kind === "app-session") {
+			void activeShell.session.account.signOut();
+		}
+	};
 
 	return (
-		<>
-			<header hidden={settings} className="flex items-center justify-end px-3 py-1">
-				<button type="button" disabled={!scope} onClick={() => setSettings(true)}>
-					{title}
-				</button>
+		<div className="flex h-dvh min-h-0 flex-col">
+			<header className="rr-toolbar">
+				{!desktop && (
+					<span className="rr-brand">
+						<img src="/icon/light.svg" width="28" height="28" alt="" />
+						Reactive Resume
+					</span>
+				)}
+				<nimi-model-pill slot-id="main" />
+				{desktop && <nimi-model-pill slot-id="transcribe" />}
+				{desktop && <nimi-model-pill slot-id="speech" />}
+				<nimi-status-pill variant="pill" align="end" />
 			</header>
-			{settings && (
-				<section aria-label={title} className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto p-5">
-					<div className="flex items-center justify-between">
-						<h2>{title}</h2>
-						<button type="button" onClick={() => setSettings(false)}>
-							{language === "zh" ? "关闭" : "Close"}
-						</button>
-					</div>
-					{scope && (
-						<AppModelConfigSurface
-							appId="io.github.nimiplatform.reactive-resume"
-							scope={scope}
-							language={language}
-							capabilityContracts={["text.generate", "audio.transcribe", "audio.synthesize"]}
-							contentLayer="dialog"
-						/>
-					)}
-				</section>
-			)}
-			<div hidden={settings} className="relative isolate min-h-0 flex-1 overflow-auto [contain:layout_paint]">
-				<Suspense fallback={null}>
-					<ResumeModelSettingsContext.Provider value={scope ? () => setSettings(true) : null}>
-						<Product desktop={desktop} />
+			<div className="relative isolate min-h-0 flex-1 overflow-auto [contain:layout_paint]">
+				<DesktopShellInvokeContext.Provider value={invokeDesktopCommand ?? null}>
+					<ResumeModelSettingsContext.Provider value={openModels}>
+						<Suspense fallback={null}>
+							{desktop ? (
+								scope ? (
+									<Product key={viewKey ?? "desktop"} invokeDesktopCommand={invokeDesktopCommand} />
+								) : (
+									<p role="status" className="rr-shell-status">
+										{zh ? "正在等待 Nimi 本地运行时连接…" : "Waiting for Nimi local runtime…"}
+									</p>
+								)
+							) : identitySignal && viewKey ? (
+								<BrowserEditor
+									key={viewKey}
+									scope={scope}
+									identitySignal={identitySignal}
+									settings={() => (shell ?? getNimiShell())?.openModelDrawer("main")}
+									end={endWebSession}
+								/>
+							) : null}
+						</Suspense>
 					</ResumeModelSettingsContext.Provider>
-				</Suspense>
+				</DesktopShellInvokeContext.Provider>
 			</div>
-		</>
+		</div>
 	);
 }
 
-export function mountResume(session: NimiAppSession, platform: "desktop" | "web") {
+export function mountResume(options: {
+	carrier: "desktop" | "web";
+	invokeDesktopCommand?: DesktopShellInvoke | undefined;
+}) {
 	const element = document.getElementById("app");
 	if (!element) throw new Error("Missing resume workspace element.");
 	const root = createRoot(element);
-	root.render(
-		<NimiThemeProvider accentPack="nimi-accent">
-			<TooltipProvider>
-				<NimiAppSessionProvider session={session}>
-					<div className="flex h-dvh min-h-0 flex-col">
-						{platform === "desktop" && (
-							<NimiAppChrome
-								metadata={{ name: "Reactive Resume", version: __APP_VERSION__, license: "MIT" }}
-								locale={language}
-							/>
-						)}
-						{platform === "web" ? (
-							<NimiAppAccessGate
-								title="Reactive Resume"
-								language={language}
-								webApp={{
-									description:
-										language === "zh"
-											? "Nimi 登录用于连接主 PC。简历保存在独立的 Reactive Resume 业务账号中。"
-											: "Nimi connects you to your primary PC. Your resumes belong to a separate Reactive Resume account.",
-								}}
-								retainWebView
-							>
-								{() => (
-									<main className="mx-auto max-w-xl p-6">
-										<h1>{language === "zh" ? "浏览器工作区尚未开放" : "Browser workspace unavailable"}</h1>
-										<p>
-											{language === "zh"
-												? "请在主 PC 的桌面版登录 Reactive Resume 并编辑简历。浏览器端尚不能验证这个业务账号。"
-												: "Sign into Reactive Resume in the desktop app on your primary PC to edit your documents. This browser cannot yet verify that account."}
-										</p>
-									</main>
-								)}
-							</NimiAppAccessGate>
-						) : (
-							<NimiAppAccessGate title="Reactive Resume" language={language}>
-								{(scope) => <Workspace scope={scope} desktop />}
-							</NimiAppAccessGate>
-						)}
-					</div>
-				</NimiAppSessionProvider>
-			</TooltipProvider>
-		</NimiThemeProvider>,
-	);
-	void session.start();
+	root.render(<ResumeShellFrame carrier={options.carrier} invokeDesktopCommand={options.invokeDesktopCommand} />);
 	return () => {
 		root.unmount();
-		session.dispose();
 	};
 }

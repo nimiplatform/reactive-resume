@@ -4,6 +4,7 @@
 		"jsx": "react-jsx",
 		"lib": ["ESNext", "DOM", "DOM.Iterable"],
 		"paths": {
+			"vitest": ["../../node_modules/vitest"],
 			"@reactive-resume/ui/*": ["./src/*"]
 		}
 	},

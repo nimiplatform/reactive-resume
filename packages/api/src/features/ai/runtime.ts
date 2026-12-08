@@ -1,3 +1,4 @@
+import type { NimiAIConfigSnapshot, NimiAppAIConfigSelection } from "@nimiplatform/sdk/ai";
 import type { NimiLocalAppAIConfigClient, NimiLocalAppAIConsumptionClient } from "@nimiplatform/sdk/app";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createNimiLocalAppVercelLanguageModel } from "@nimiplatform/sdk-adapter-vercel-ai";
@@ -5,17 +6,16 @@ import { ORPCError } from "@orpc/client";
 import { wrapLanguageModel } from "ai";
 import { readResumePdf } from "./resume-pdf";
 
+export const RESUME_TEXT_SLOT_ID = "main";
+export const RESUME_TRANSCRIBE_SLOT_ID = "transcribe";
+export const RESUME_SPEECH_SLOT_ID = "speech";
+
 type Runtime = {
 	ai: NimiLocalAppAIConsumptionClient;
 	aiConfig: Pick<NimiLocalAppAIConfigClient, "get" | "listOptions">;
 	signal: AbortSignal;
 	textModel?: string;
-	selection?: {
-		configRef: string;
-		expectedRevision: string;
-		expectedLocalLoadoutRef?: string;
-		expectedLocalLoadoutRevision?: string;
-	};
+	selection?: NimiAppAIConfigSelection;
 };
 
 export class ResumeSelectionChanged extends ORPCError<"CONFLICT" | "BAD_REQUEST", undefined> {
@@ -36,46 +36,80 @@ export function resumeRuntime() {
 	return scope;
 }
 
-export async function resumeTextSelection() {
-	const scope = resumeRuntime();
-	const snapshot = await scope.aiConfig.get({ includeRecords: true });
-	scope.signal.throwIfAborted();
-	delete scope.selection;
-	delete scope.textModel;
-	if (!snapshot.record) return null;
-	const labelFor = (capability: string) => {
-		const selected = snapshot.effectiveSelections.find((item) => item.capabilityContract === capability);
-		if (selected?.state !== "ready" || !selected.resource) return null;
-		const resource = selected.resource;
-		return resource.oneofKind === "local"
+function readCapabilitySelection(
+	snapshot: NimiAIConfigSnapshot | null,
+	capability: string,
+	fallbackSlotId: string,
+): { label: string; selection: NimiAppAIConfigSelection } | null {
+	if (!snapshot) return null;
+	const selected = snapshot.effectiveSelections.find((item) => item.capabilityContract === capability);
+	if (selected?.state !== "ready" || !selected.resource) return null;
+	const resource = selected.resource;
+	const label =
+		resource.oneofKind === "local"
 			? resource.local.label
 			: resource.oneofKind === "cloud"
 				? resource.cloud.target.label
 				: resource.external.target.displayName;
-	};
-	const textRoute = snapshot.effectiveSelections.find((item) => item.capabilityContract === "text.generate");
-	const text = labelFor("text.generate");
-	const transcription = labelFor("audio.transcribe");
-	const speech = labelFor("audio.synthesize");
-	if (!text && !transcription && !speech) return null;
-	if (text) scope.textModel = text;
-	else delete scope.textModel;
-	scope.selection = {
-		configRef: snapshot.record.configRef,
-		expectedRevision: snapshot.record.revision,
-		...(textRoute?.resource?.oneofKind === "local" && textRoute.localLoadoutRevision
+	const slotId = snapshot.record?.slotId ?? fallbackSlotId;
+	const expectedRevision = snapshot.record?.revision ?? snapshot.revision;
+	const selection: NimiAppAIConfigSelection = {
+		slotId,
+		...(expectedRevision ? { expectedRevision } : {}),
+		...(resource.oneofKind === "local" && selected.localLoadoutRevision
 			? {
-					expectedLocalLoadoutRef: textRoute.resource.local.loadoutRef,
-					expectedLocalLoadoutRevision: textRoute.localLoadoutRevision,
+					expectedLocalLoadoutRef: resource.local.loadoutRef,
+					expectedLocalLoadoutRevision: selected.localLoadoutRevision,
 				}
 			: {}),
 	};
+	return { label, selection };
+}
+
+export async function resumeTextSelection() {
+	const scope = resumeRuntime();
+	const mainSnapshot = await scope.aiConfig.get({ slotId: RESUME_TEXT_SLOT_ID, includeRecords: true });
+	scope.signal.throwIfAborted();
+	const recordedSlots = new Set((mainSnapshot.records ?? []).map((item) => item.slotId));
+	const readSlot = async (slotId: string): Promise<NimiAIConfigSnapshot | null> => {
+		if (!recordedSlots.has(slotId)) return null;
+		const snapshot = await scope.aiConfig.get({ slotId }).catch(() => null);
+		scope.signal.throwIfAborted();
+		return snapshot;
+	};
+	const [transcribeSnapshot, speechSnapshot] = await Promise.all([
+		readSlot(RESUME_TRANSCRIBE_SLOT_ID),
+		readSlot(RESUME_SPEECH_SLOT_ID),
+	]);
+	delete scope.selection;
+	delete scope.textModel;
+	const text = readCapabilitySelection(mainSnapshot, "text.generate", RESUME_TEXT_SLOT_ID);
+	const transcription =
+		readCapabilitySelection(transcribeSnapshot, "audio.transcribe", RESUME_TRANSCRIBE_SLOT_ID) ??
+		readCapabilitySelection(mainSnapshot, "audio.transcribe", RESUME_TEXT_SLOT_ID);
+	const speech =
+		readCapabilitySelection(speechSnapshot, "audio.synthesize", RESUME_SPEECH_SLOT_ID) ??
+		readCapabilitySelection(mainSnapshot, "audio.synthesize", RESUME_TEXT_SLOT_ID);
+	if (!text && !transcription && !speech) return null;
+	if (text) {
+		scope.textModel = text.label;
+		scope.selection = text.selection;
+	}
+	const binding = JSON.stringify({
+		text: text?.selection ?? null,
+		transcription: transcription?.selection ?? null,
+		speech: speech?.selection ?? null,
+	});
 	return {
-		label: text ?? snapshot.record.name,
-		binding: JSON.stringify(scope.selection),
-		configRef: snapshot.record.configRef,
+		label: text?.label ?? transcription?.label ?? speech?.label ?? (mainSnapshot.record?.slotId || RESUME_TEXT_SLOT_ID),
+		binding,
 		textReady: !!text,
-		voiceModels: { transcription: transcription ? [transcription] : [], speech: speech ? [speech] : [] },
+		transcribeSelection: transcription?.selection,
+		speechSelection: speech?.selection,
+		voiceModels: {
+			transcription: transcription ? [transcription.label] : [],
+			speech: speech ? [speech.label] : [],
+		},
 	};
 }
 
@@ -84,7 +118,7 @@ export function resumeLanguageModel(beforeDispatch: (signal: AbortSignal, model:
 	const selectedModel = scope.textModel;
 	if (!scope.selection || !selectedModel) throw new Error("Choose a text model in Nimi model settings.");
 	const metered = wrapLanguageModel({
-		model: createNimiLocalAppVercelLanguageModel({ ai: scope.ai, configuration: scope.selection }),
+		model: createNimiLocalAppVercelLanguageModel({ ai: scope.ai, selection: scope.selection }),
 		middleware: {
 			specificationVersion: "v4",
 			async transformParams({ params }) {

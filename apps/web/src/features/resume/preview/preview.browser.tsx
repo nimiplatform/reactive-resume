@@ -135,9 +135,16 @@ const markPreviewPageRendered = (layers: PreviewPdf[], layerId: number, pageNumb
 
 const removePreviewLayer = (layers: PreviewPdf[], layerId: number) => layers.filter((layer) => layer.id !== layerId);
 
-export function ResumePreviewClient({
+export function ResumePreviewClient(props: ResumePreviewProps) {
+	return props.data ? <DocumentPreview {...props} /> : <BuilderPreview {...props} />;
+}
+function BuilderPreview(props: ResumePreviewProps) {
+	const data = useResumeData();
+	return <DocumentPreview {...props} data={data} />;
+}
+function DocumentPreview({
 	className,
-	data,
+	data: resumeData,
 	pageGap = 16,
 	pageLayout = "horizontal",
 	pageScale = 1,
@@ -149,8 +156,6 @@ export function ResumePreviewClient({
 	includeCoverLetterHeader = false,
 	contentLabel,
 }: ResumePreviewProps) {
-	const builderResumeData = useResumeData();
-	const resumeData = data ?? builderResumeData;
 	const paused = usePreviewPausedStore((state) => state.paused);
 	const reducedMotion = useReducedMotion();
 
