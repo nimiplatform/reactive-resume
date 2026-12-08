@@ -65,6 +65,7 @@
 		"dev:upstream:web": "dotenvx run --ignore=MISSING_ENV_FILE -f .env.local -- turbo run dev --filter=web",
 		"dev:renderer": "pnpm --filter web run dev:nimi",
 		"dev:web-renderer": "pnpm --filter web run dev:nimi-web",
+		"build:web": "pnpm pdf:translations && pnpm --filter web run build:nimi-web-local",
 		"build:web:release": "pnpm pdf:translations && pnpm --filter web run build:nimi-web",
 		"build:electron": "pnpm run typecheck:electron && pnpm --filter server build && node scripts/build-electron.mjs",
 		"build:electron:production": "pnpm pdf:translations && pnpm --filter web run build:nimi && pnpm --filter server build && pnpm run build:electron && node scripts/package-electron-production.mjs",

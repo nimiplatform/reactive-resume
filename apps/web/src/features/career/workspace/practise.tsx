@@ -31,13 +31,13 @@ import { latest, useDefaultProvider, useGenerate, useSavedItems, useSessionDraft
 import { CollapseRow, useCareerTime, useNow, GenerateNotice, Working, workingSteps } from "../shared";
 import { AiNotice } from "./fit";
 import {
-	acceptAudioFile,
 	canDictate,
 	canRecord,
 	canSpeakAloud,
 	clock,
 	dictate,
 	MAX_SECONDS,
+	prepareAudioFile,
 	record,
 	speakAloud,
 	writeNumbersAsDigits,
@@ -847,9 +847,11 @@ function Session({
 									const file = event.target.files?.[0];
 									event.target.value = "";
 									if (!file) return;
-									const accepted = acceptAudioFile(file);
-									if (accepted) takeAudio(accepted, null);
-									else setStep({ name: "failed", message: t`Choose a WebM, MP4, MP3, WAV or Ogg file up to 2 MB.` });
+									void prepareAudioFile(file).then((accepted) => {
+										if (!alive.current) return;
+										if (accepted) takeAudio(accepted, null);
+										else setStep({ name: "failed", message: t`Choose a WebM, MP4, MP3, WAV or Ogg file up to 2 MB.` });
+									});
 								}}
 							/>
 						</div>

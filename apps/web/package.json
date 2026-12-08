@@ -16,7 +16,8 @@
 		"dev:nimi": "vp dev --config vite.nimi.config.ts --mode nimi-desktop --host 127.0.0.1 --port 6093 --strictPort",
 		"dev:nimi-web": "vp dev --config vite.web.config.ts",
 		"build:nimi": "pnpm --filter @reactive-resume/tooling capture:build && vp build --config vite.nimi.config.ts --mode nimi-desktop",
-		"build:nimi-web": "pnpm --filter @reactive-resume/tooling capture:build && vp build --config vite.web.config.ts --mode web-release"
+		"build:nimi-web": "pnpm --filter @reactive-resume/tooling capture:build && vp build --config vite.web.config.ts --mode web-release",
+		"build:nimi-web-local": "pnpm --filter @reactive-resume/tooling capture:build && vp build --config vite.web.config.ts"
 	},
 	"dependencies": {
 		"@ai-sdk/react": "^4.0.190",

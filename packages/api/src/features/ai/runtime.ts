@@ -84,12 +84,8 @@ export async function resumeTextSelection() {
 	delete scope.selection;
 	delete scope.textModel;
 	const text = readCapabilitySelection(mainSnapshot, "text.generate", RESUME_TEXT_SLOT_ID);
-	const transcription =
-		readCapabilitySelection(transcribeSnapshot, "audio.transcribe", RESUME_TRANSCRIBE_SLOT_ID) ??
-		readCapabilitySelection(mainSnapshot, "audio.transcribe", RESUME_TEXT_SLOT_ID);
-	const speech =
-		readCapabilitySelection(speechSnapshot, "audio.synthesize", RESUME_SPEECH_SLOT_ID) ??
-		readCapabilitySelection(mainSnapshot, "audio.synthesize", RESUME_TEXT_SLOT_ID);
+	const transcription = readCapabilitySelection(transcribeSnapshot, "audio.transcribe", RESUME_TRANSCRIBE_SLOT_ID);
+	const speech = readCapabilitySelection(speechSnapshot, "audio.synthesize", RESUME_SPEECH_SLOT_ID);
 	if (!text && !transcription && !speech) return null;
 	if (text) {
 		scope.textModel = text.label;

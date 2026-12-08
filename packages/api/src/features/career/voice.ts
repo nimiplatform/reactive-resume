@@ -95,7 +95,7 @@ export const careerVoiceRouter = {
 				audio: z
 					.file()
 					.max(2 * 1024 * 1024)
-					.mime(["audio/webm", "audio/mp4", "audio/mpeg", "audio/mp3", "audio/wav", "audio/ogg"]),
+					.mime(["audio/webm", "audio/mp4", "audio/mpeg", "audio/mp3", "audio/wav", "audio/ogg", "audio/flac"]),
 			}),
 		)
 		.output(z.object({ id: z.string(), text: z.string() }))
