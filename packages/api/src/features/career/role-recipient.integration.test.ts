@@ -209,7 +209,6 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 	it("keeps approval stable across retest, label, default and usage; sends approved configuration", () =>
 		run(async () => {
 			const disclosed = await create();
-			runtime.record.name = "Renamed";
 			await aiProvidersService.markUsed({ userId: user.id, id: disclosed.id });
 			expect((await client().providers.list({}))[0]?.recipientVersion).toBe(disclosed.recipientVersion);
 			await expect(client().career.suggestTargetRoles(input(disclosed))).resolves.toMatchObject({
@@ -225,7 +224,7 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 	it.each(["record", "revision", "model"] as const)("rejects a different %s before sharing Knowledge", (change) =>
 		run(async () => {
 			const disclosed = await create();
-			if (change === "record") runtime.record.configRef = "different";
+			if (change === "record") runtime.record.slotId = "different";
 			if (change === "revision") runtime.record.revision = "2";
 			if (change === "model") runtime.state.label = "other-model";
 			const count = a.requests.length;
@@ -277,7 +276,7 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 			const pending = client().career.suggestTargetRoles(input(disclosed));
 			try {
 				await entered;
-				runtime.record.configRef = "new-default";
+				runtime.record.slotId = "new-default";
 				release();
 				await expect(pending).resolves.toMatchObject({ suggestions: [{ role: "Engineer" }] });
 				expect(a.requests.at(-1)).toMatchObject({
@@ -295,7 +294,7 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 	it("requires renewed approval when a configuration is replaced under the same display name", () =>
 		run(async () => {
 			const old = await create();
-			runtime.record.configRef = "new-config";
+			runtime.record.slotId = "new-config";
 			const before = a.requests.length;
 			await expect(client().career.suggestTargetRoles(input(old))).rejects.toMatchObject({ code: "CONFLICT" });
 			expect(a.requests).toHaveLength(before);
@@ -652,7 +651,7 @@ describe.skipIf(!databaseUrl)("role recipient approval through router, PostgreSQ
 					);
 					expect(blocked.rows[0]?.count).toBeGreaterThan(0);
 				});
-				runtime.record.configRef = "next-default";
+				runtime.record.slotId = "next-default";
 				expect(a.requests.length).toBe(before);
 				await lock.query("COMMIT");
 				await expect(pending).resolves.toMatchObject({ suggestions: [{ role: "Engineer" }] });

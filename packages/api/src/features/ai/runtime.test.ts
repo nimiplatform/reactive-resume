@@ -6,7 +6,7 @@ describe("Nimi resume model selection", () => {
 	it("binds consent to the selected record even when both records have the same model label and revision", async () => {
 		const first = testResumeRuntime();
 		const second = testResumeRuntime();
-		second.record.configRef = "another-record";
+		second.record.slotId = "another-slot";
 		const [a, b] = await Promise.all([first.run(resumeTextSelection), second.run(resumeTextSelection)]);
 		expect(a?.label).toBe("Fixture model");
 		expect(b?.label).toBe(a?.label);

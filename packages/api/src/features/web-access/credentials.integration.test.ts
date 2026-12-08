@@ -144,7 +144,6 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)("integration creden
 				apiKeyPreview: "",
 				apiKeyFingerprint: "",
 			});
-			host.record.name = "Renamed";
 			await ai.markUsed({ userId: "alice", id: initial.id });
 			expect((await ai.list({ userId: "alice" }))[0]?.recipientVersion).toBe(initial.recipientVersion);
 			expect((await ai.list({ userId: "bob" }))[0]?.id).not.toBe(initial.id);

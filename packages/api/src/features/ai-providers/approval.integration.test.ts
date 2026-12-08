@@ -298,7 +298,7 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 		});
 		async function add(label: string, _legacyKind?: string) {
 			runtime.state.available = true;
-			runtime.record.configRef = label;
+			runtime.record.slotId = label;
 			runtime.state.label = label;
 			const row = (await ai.list({ userId: "alice" }))[0];
 			assert(row);
@@ -428,7 +428,7 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 			});
 			try {
 				await gate.entered;
-				runtime.record.configRef = "new-default";
+				runtime.record.slotId = "new-default";
 				gate.release();
 				expect(await pending).toMatchObject({ filledBy: "ai" });
 				expect(requests).toHaveLength(1);
@@ -942,7 +942,7 @@ describe.skipIf(!process.env.INTEGRATIONS_TEST_DATABASE_URL)(
 
 		it.each(["unchanged", "record", "revision"])("checks the approved Nimi schedule binding: %s", async (change) => {
 			const { schedule } = await preparationFixture();
-			if (change === "record") runtime.record.configRef = "another-record";
+			if (change === "record") runtime.record.slotId = "another-record";
 			if (change === "revision") runtime.record.revision = "2";
 			await due(schedule.id);
 			await tick();
