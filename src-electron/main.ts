@@ -8,6 +8,7 @@ import { Readable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { configureNimiElectronAppHostProfile } from "@nimiplatform/kit/shell/electron/host-profile";
 import { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell, webContents } from "electron";
+import { BrowserResume } from "./browser-resume.js";
 
 declare const __NIMI_ELECTRON_PRODUCTION__: boolean;
 
@@ -25,7 +26,6 @@ try {
 
 const {
 	createNimiElectronAppChromeHost,
-	createNimiElectronAppChromeWindowOptions,
 	isAllowedElectronRendererUrl,
 	registerNimiElectronAppAssetProtocolScheme,
 	registerNimiElectronAppBridge,
@@ -150,9 +150,21 @@ void app.whenReady().then(async () => {
 		rendererUrl = "http://127.0.0.1:" + address.port;
 	}
 	const site = new URL(rendererUrl);
+	const browserResume = new BrowserResume(
+		site.origin,
+		async () => {
+			if (!workspace) throw new Error("RESUME_UNAVAILABLE");
+			return await workspace;
+		},
+		async () =>
+			(await session.defaultSession.cookies.get({ url: site.origin }))
+				.map((cookie) => cookie.name + "=" + cookie.value)
+				.join("; "),
+	);
 	allowedRendererUrls.push(rendererUrl);
 	chromeHost = createNimiElectronAppChromeHost({
 		metadata: { name: "Reactive Resume", version: "6.1.2" },
+		titleBarStyle: "native",
 		allowedRendererUrls,
 		app,
 		appCommands: [{ id: "app.nimi-account", menu: "file", labels: { en: "Nimi account", zh: "Nimi 账号" } }],
@@ -184,6 +196,12 @@ void app.whenReady().then(async () => {
 		assetMediaPlatform: { protocol, webRequest: session.defaultSession.webRequest, webContents },
 		ipcMain,
 		appCommandHandlers: {
+			"resume.browser-requests": () => ({ requests: browserResume.listRequests(), error: browserResume.error }),
+			"resume.browser-open": (input) => browserResume.open(input.payload.resumeId, input.payload.check),
+			"resume.browser-close": () => {
+				browserResume.close();
+				return { closed: true };
+			},
 			"resume.workspace": async () => {
 				if (!workspace) return { ready: false, message: "The Nimi workspace session has not started." };
 				try {
@@ -214,11 +232,16 @@ void app.whenReady().then(async () => {
 					? path.join(process.resourcesPath, "resume", "apps", "server", "postgres.mjs")
 					: path.join(appRoot, "src-electron", "postgres.mjs"),
 			});
+			void browserResume.serve(services.integration, workspaceController.signal).catch((cause: unknown) => {
+				browserResume.error = cause instanceof Error ? cause.message : "RESUME_PROVIDER_UNAVAILABLE";
+				if (!workspaceController.signal.aborted) console.error("[resume-browser] Document provider unavailable");
+			});
 			void workspace.catch((error) =>
 				console.error("[resume-startup]", error instanceof Error ? error.name : "workspace unavailable"),
 			);
 		},
 		onSessionInvalidated: () => {
+			browserResume.close();
 			if (workspace) {
 				workspaceController.abort();
 				app.quit();
@@ -269,7 +292,6 @@ function isWorkspaceDocument(url: string) {
 
 async function createMainWindow(): Promise<void> {
 	const window = new BrowserWindow({
-		...createNimiElectronAppChromeWindowOptions(),
 		width: 1180,
 		height: 780,
 		minWidth: 360,
