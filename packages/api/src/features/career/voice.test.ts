@@ -35,7 +35,7 @@ vi.mock("../ai/runtime", () => ({
 		aiConfig: { listOptions: mocks.voices },
 		ai: {
 			scenarioJobs: { submit: mocks.submit },
-			artifacts: { read: mocks.readArtifact, upload: mocks.uploadArtifact },
+			artifacts: { read: mocks.readArtifact, uploadStream: mocks.uploadArtifact },
 		},
 	}),
 }));
@@ -137,7 +137,8 @@ describe("career voice transcription", () => {
 			text: "I led the warehouse migration.",
 		});
 		expect(mocks.uploadArtifact).toHaveBeenCalledExactlyOnceWith({
-			bytes: audioBytes,
+			body: audioBytes,
+			signal: expect.any(AbortSignal),
 			mimeType: expectedMime,
 		});
 	});
@@ -192,7 +193,8 @@ describe("career voice transcription", () => {
 			text: "I led the warehouse migration.",
 		});
 		expect(mocks.uploadArtifact).toHaveBeenCalledExactlyOnceWith({
-			bytes: audioBytes,
+			body: audioBytes,
+			signal: expect.any(AbortSignal),
 			mimeType: "audio/wav",
 		});
 		expect(mocks.submit).toHaveBeenCalledExactlyOnceWith(

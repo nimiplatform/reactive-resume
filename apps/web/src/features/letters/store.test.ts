@@ -54,8 +54,12 @@ function* chunks(...parts: (string | { aiOperationId: string })[]) {
 
 beforeEach(() => {
 	vi.resetAllMocks();
-	// Node's built-in sessionStorage lives for the whole file; a draft one test stores must not reach the next.
-	sessionStorage.clear();
+	const drafts = new Map<string, string>();
+	vi.stubGlobal("sessionStorage", {
+		getItem: (key: string) => drafts.get(key) ?? null,
+		setItem: (key: string, value: string) => drafts.set(key, value),
+		removeItem: (key: string) => drafts.delete(key),
+	});
 	setAccountScope("account-a");
 	store().load(letter);
 });

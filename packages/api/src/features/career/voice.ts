@@ -141,9 +141,10 @@ export const careerVoiceRouter = {
 				const lifetime = AbortSignal.any([scope.signal, AbortSignal.timeout(60_000), ...(signal ? [signal] : [])]);
 				await recordInferenceAttempt(connection.usage, "nimi", input.model, lifetime);
 				const uploadMime = transcribeUploadMimeType(input.audio.type);
-				const uploaded = await scope.ai.artifacts.upload({
-					bytes: audio,
+				const uploaded = await scope.ai.artifacts.uploadStream({
+					body: audio,
 					mimeType: uploadMime,
+					signal: lifetime,
 				});
 				lifetime.throwIfAborted();
 				const transcribeSelection = connection.captured.transcribeSelection;

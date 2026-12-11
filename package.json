@@ -14,9 +14,9 @@
 		"url": "https://github.com/reactive-resume/reactive-resume.git"
 	},
 	"engines": {
-		"node": "26.x"
+		"node": ">=24.24.0 <25.0.0"
 	},
-	"packageManager": "pnpm@10.34.7",
+	"packageManager": "pnpm@10.34.9",
 	"workspaces": [
 		"apps/*",
 		"packages/*",
@@ -82,7 +82,7 @@
 		"@commitlint/config-conventional": "^21.3.0",
 		"@dotenvx/dotenvx": "^2.38.2",
 		"@electron/packager": "^20.3.0",
-		"@nimiplatform/app-tools": "^0.16.0-rc.37",
+		"@nimiplatform/app-tools": "^0.16.0-rc.43",
 		"@nimiplatform/nimi-coding": "0.7.1",
 		"@playwright/test": "^1.65.1",
 		"@reactive-resume/config": "workspace:*",
@@ -95,7 +95,7 @@
 		"@types/node": "catalog:",
 		"@types/pg": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
-		"electron": "^45.4.1",
+		"electron": "45.7.0",
 		"esbuild": "^0.28.2",
 		"fflate": "catalog:",
 		"happy-dom": "^21.0.4",
@@ -115,9 +115,9 @@
 	},
 	"main": "dist-electron/main.js",
 	"dependencies": {
-		"@nimiplatform/app-shell": "^0.24.0-rc.32",
-		"@nimiplatform/kit": "^0.24.0-rc.32",
-		"@nimiplatform/sdk": "^0.24.0-rc.20"
+		"@nimiplatform/app-shell": "^0.25.0-rc.1",
+		"@nimiplatform/kit": "^0.25.0-rc.2",
+		"@nimiplatform/sdk": "^0.25.0-rc.1"
 	},
 	"optionalDependencies": {
 		"@embedded-postgres/windows-x64": "catalog:",

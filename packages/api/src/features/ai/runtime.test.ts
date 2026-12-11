@@ -20,7 +20,7 @@ describe("Nimi resume model selection", () => {
 			text: { streamTurn: unused },
 			scenario: { execute: unused },
 			scenarioJobs: { submit: unused, get: unused, subscribe: unused, cancel: unused },
-			artifacts: { read: unused, upload: unused },
+			artifacts: { read: unused, upload: unused, uploadStream: unused },
 			voiceAssets: { list: unused, delete: unused },
 		});
 		const makeSelection = (capabilityContract: string, label: string) => ({

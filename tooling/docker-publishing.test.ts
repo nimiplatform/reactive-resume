@@ -16,7 +16,7 @@ it("reserves Nimi release tags for their respective publisher workflows", () => 
 		});
 	expect(publishers.sort()).toEqual([
 		["nimi-app-release.yml", "v*"],
-		["nimi-storefront-release.yml", "storefront-v*"],
+		["nimi-storefront-release.yml", "storefront-*-v*"],
 		["nimi-web-release.yml", "web-v*"],
 	]);
 });

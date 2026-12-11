@@ -126,7 +126,6 @@ metadata:
             showcase_id: assistant
       zh:
         tagline: 一边排版简历，一边审阅每条修改建议。
-        introduction_file: NIMI_APP.zh.md
         highlights:
           - id: editor
             title: 对照页面编辑
