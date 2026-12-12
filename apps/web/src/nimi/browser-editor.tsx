@@ -3,7 +3,7 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { LazyMotion, domAnimation } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { richTextExtensions } from "../components/input/rich-text-extensions";
 import { toPreviewHtml, hasUnsupportedTableMarkup } from "../components/input/rich-text-markup";
 import { createResumePdfBlob } from "../features/resume/export/pdf-document";
@@ -11,6 +11,7 @@ import { ResumePreviewClient } from "../features/resume/preview/preview.browser"
 import { loadLocale } from "../libs/locale";
 import {
 	type BrowserDocument,
+	accessEnded,
 	callDocument,
 	DocumentAccessUnavailable,
 	documentIssue,
@@ -32,7 +33,15 @@ function DocumentEditor({
 	identitySignal,
 	code,
 	end,
-}: { initial: BrowserDocument; code: string; end: () => void } & EditorProps) {
+	onAccessFailure,
+}: {
+	initial: BrowserDocument;
+	code: string;
+	end: () => void;
+	onAccessFailure: (cause: unknown) => void;
+	scope: NimiAppScope;
+	identitySignal: AbortSignal;
+}) {
 	const identity = identitySignal;
 	const [restored] = useState(() => {
 		const prior = drafts.get(identity);
@@ -81,8 +90,17 @@ function DocumentEditor({
 		setSummary(p.outerHTML);
 		setProposal("");
 	};
+	async function verifyAccess() {
+		try {
+			const state = await callDocument(scope, code, "resume.status");
+			if (state.state !== "active" || state.grant !== code) throw new Error("RESUME_ACCESS_ENDED");
+			return liveness.current;
+		} catch (cause) {
+			if (liveness.current) onAccessFailure(cause);
+			return false;
+		}
+	}
 	async function save() {
-		if (!scope) return;
 		setBusy("save");
 		setNotice("");
 		try {
@@ -96,13 +114,14 @@ function DocumentEditor({
 			setNotice(t("Saved on your PC.", "已保存到主电脑。"));
 		} catch (err) {
 			if (!liveness.current) return;
+			if (accessEnded(err) || err instanceof DocumentAccessUnavailable) return onAccessFailure(err);
 			setNotice(documentIssue(err));
 			if (err instanceof Error && err.message.includes("RESUME_VERSION_CONFLICT")) {
 				try {
 					const newer = await callDocument(scope, code, "resume.read");
 					if (liveness.current) setRecent(newer);
 				} catch (readError) {
-					if (liveness.current) setNotice(documentIssue(readError));
+					if (liveness.current) onAccessFailure(readError);
 				}
 			}
 		} finally {
@@ -110,12 +129,12 @@ function DocumentEditor({
 		}
 	}
 	async function suggest() {
-		if (!scope) return;
 		setAsk(false);
 		setBusy("ai");
 		setNotice("");
-		setProposal("");
 		try {
+			if (!(await verifyAccess())) return;
+			setProposal("");
 			const executed = await scope.client.ai.scenario.execute(
 				{
 					type: "text-generate",
@@ -146,7 +165,7 @@ function DocumentEditor({
 					: "";
 			if (executed.output.type !== "text-generate" || executed.output.finishReason !== "stop" || !suggestion)
 				throw new Error(t("The model did not return a complete suggestion.", "模型没有返回完整建议。"));
-			if (liveness.current) setProposal(suggestion);
+			if (liveness.current && (await verifyAccess())) setProposal(suggestion);
 		} catch (err) {
 			if (liveness.current) setNotice(documentIssue(err));
 		} finally {
@@ -165,7 +184,7 @@ function DocumentEditor({
 		setBusy("export");
 		try {
 			const blob = await createResumePdfBlob(preview);
-			if (!liveness.current) return;
+			if (!liveness.current || !(await verifyAccess())) return;
 			const url = URL.createObjectURL(blob);
 			const a = document.createElement("a");
 			a.href = url;
@@ -192,7 +211,7 @@ function DocumentEditor({
 					<button
 						type="button"
 						className="rr-primary"
-						disabled={!scope || !!busy || !dirty || !!recent}
+						disabled={!!busy || !dirty || !!recent}
 						onClick={() => void save()}
 					>
 						{t("Save on PC", "保存到主电脑")}
@@ -224,12 +243,7 @@ function DocumentEditor({
 					)}
 					<EditorContent editor={ed} />
 					<span className="rr-status" role="status">
-						{notice ||
-							(!scope
-								? t("Connection lost. Your draft stays here.", "主电脑已断开，正在保留草稿。")
-								: dirty
-									? t("Unsaved changes", "有待保存的修改")
-									: t("Saved on your PC", "已保存到主电脑"))}
+						{notice || (dirty ? t("Unsaved changes", "有待保存的修改") : t("Saved on your PC", "已保存到主电脑"))}
 					</span>
 					{recent && (
 						<section>
@@ -252,7 +266,7 @@ function DocumentEditor({
 						<h2>{t("Writing assistant", "写作助手")}</h2>
 						<button
 							type="button"
-							disabled={!scope || !!busy || readOnlyTable || (!headline.trim() && !plain(summary).trim())}
+							disabled={!!busy || readOnlyTable || (!headline.trim() && !plain(summary).trim())}
 							onClick={() => setAsk(true)}
 						>
 							{busy === "ai" ? t("Writing a suggestion…", "正在生成建议…") : t("Suggest a summary", "生成摘要建议")}
@@ -268,7 +282,7 @@ function DocumentEditor({
 								<div className="rr-actions">
 									<button onClick={() => setAsk(false)}>{t("Cancel", "取消")}</button>
 									<button
-										disabled={!scope || !!busy || (!headline.trim() && !plain(summary).trim())}
+										disabled={!!busy || (!headline.trim() && !plain(summary).trim())}
 										onClick={() => void suggest()}
 									>
 										{t("Send to my model", "发送给我的模型")}
@@ -283,18 +297,7 @@ function DocumentEditor({
 							</section>
 						)}
 					</div>
-					<button
-						type="button"
-						className="rr-link"
-						onClick={() => {
-							if (
-								!dirty ||
-								window.confirm(t("Discard unsaved changes to this resume?", "放弃对这份简历未保存的修改？"))
-							)
-								end();
-						}}
-						disabled={!!busy}
-					>
+					<button type="button" className="rr-link" onClick={end} disabled={!!busy}>
 						{t("Close resume in this tab", "在此标签页关闭简历")}
 					</button>
 					<p>
@@ -317,19 +320,49 @@ export default function BrowserEditor({ scope, identitySignal }: EditorProps) {
 	const [pending, setPending] = useState(false);
 	const [check, setCheck] = useState("");
 	const [attempt, setAttempt] = useState(0);
-	const [doc, setDoc] = useState<BrowserDocument | null>(null);
+	const [doc, setDoc] = useState<{ value: BrowserDocument; scope: NimiAppScope } | null>(null);
 	const [message, setMessage] = useState("");
 	const [locale, setLocale] = useState(false);
-	const loaded = useRef("");
+	const isLoaded = useEffectEvent((grant: string) => doc?.scope === scope && saved === grant);
 	const closeResume = useCallback(() => {
 		clearBusinessBinding();
 		drafts.delete(identitySignal);
-		loaded.current = "";
 		setSaved("");
 		setDoc(null);
 		setPending(false);
 		setCheck("");
 	}, [identitySignal]);
+	function closeTab() {
+		if (
+			drafts.has(identitySignal) &&
+			!window.confirm(t("Discard unsaved changes to this resume?", "放弃对这份简历未保存的修改？"))
+		)
+			return;
+		closeResume();
+		setMessage("");
+	}
+	const onAccessFailure = useCallback(
+		(cause: unknown) => {
+			if (accessEnded(cause)) {
+				const hadDraft = drafts.has(identitySignal);
+				closeResume();
+				setMessage(
+					hadDraft
+						? t(
+								"Access ended. Unsaved changes were cleared from this tab.",
+								"访问已结束，此标签页中未保存的修改已清除。",
+							)
+						: documentIssue(cause),
+				);
+				return;
+			}
+			setDoc(null);
+			setPending(false);
+			setCheck("");
+			setMessage(documentIssue(cause));
+		},
+		[identitySignal, closeResume],
+	);
 	useEffect(() => {
 		void loadLocale(zh ? "zh-CN" : "en-US").then(() => setLocale(true));
 	}, []);
@@ -343,10 +376,7 @@ export default function BrowserEditor({ scope, identitySignal }: EditorProps) {
 			try {
 				const state = await callDocument(scope, saved, "resume.status");
 				if (!active) return;
-				if (state.state === "ended") {
-					closeResume();
-					return;
-				}
+				if (state.state === "ended") throw new Error("RESUME_ACCESS_ENDED");
 				if (state.state === "pending") {
 					if (Date.now() >= expires) {
 						setPending(false);
@@ -359,14 +389,13 @@ export default function BrowserEditor({ scope, identitySignal }: EditorProps) {
 					timer = window.setTimeout(() => void update(), 3000);
 					return;
 				}
-				if (loaded.current !== state.grant) {
+				if (!isLoaded(state.grant)) {
 					const value: BrowserDocument = await callDocument(scope, state.grant, "resume.read");
 					if (!active) return;
 					bindDocumentOwner(value.owner);
 					sessionStorage.setItem(documentGrantKey, state.grant);
-					loaded.current = state.grant;
 					setSaved(state.grant);
-					setDoc(value);
+					setDoc({ value, scope });
 					setPending(false);
 					setCheck("");
 					setMessage("");
@@ -374,16 +403,8 @@ export default function BrowserEditor({ scope, identitySignal }: EditorProps) {
 				timer = window.setTimeout(() => void update(), 15000);
 			} catch (cause) {
 				if (!active || scope.signal.aborted) return;
-				setMessage(documentIssue(cause));
-				if (
-					(saved && cause instanceof DocumentAccessUnavailable) ||
-					(cause instanceof Error && /RESUME_ACCESS_ENDED|RESUME_ACCOUNT_REQUIRED/.test(cause.message))
-				) {
-					closeResume();
-					return;
-				}
-				setPending(false);
-				setCheck("");
+				onAccessFailure(cause);
+				if (saved && !accessEnded(cause)) timer = window.setTimeout(() => void update(), 15000);
 			}
 		}
 		void update();
@@ -391,12 +412,20 @@ export default function BrowserEditor({ scope, identitySignal }: EditorProps) {
 			active = false;
 			clearTimeout(timer);
 		};
-	}, [scope, saved, pending, attempt, closeResume]);
-	if (doc && locale)
+	}, [scope, saved, pending, attempt, onAccessFailure]);
+	if (doc && doc.scope !== scope) setDoc(null);
+	if (scope && doc?.scope === scope && locale)
 		return (
 			<I18nProvider i18n={i18n}>
 				<LazyMotion features={domAnimation}>
-					<DocumentEditor initial={doc} scope={scope} identitySignal={identitySignal} code={saved} end={closeResume} />
+					<DocumentEditor
+						initial={doc.value}
+						scope={scope}
+						identitySignal={identitySignal}
+						code={saved}
+						end={closeTab}
+						onAccessFailure={onAccessFailure}
+					/>
 				</LazyMotion>
 			</I18nProvider>
 		);
@@ -405,10 +434,15 @@ export default function BrowserEditor({ scope, identitySignal }: EditorProps) {
 			<img src="/icon/light.svg" width="48" height="48" alt="" />
 			<h1>{t("Open a resume from your PC", "打开主电脑上的简历")}</h1>
 			<p>
-				{t(
-					"Request a connection, then open your resume in the desktop editor. Choose Connect a browser and confirm the matching request number.",
-					"先请求连接，再在桌面编辑器打开自己的简历。选择“连接浏览器”，核对并允许同一编号的请求。",
-				)}
+				{saved
+					? t(
+							"Your resume is hidden while we check access. Any draft stays in this tab until access ends.",
+							"正在核对访问权限。简历已隐藏，草稿保留在此标签页中，直到授权结束。",
+						)
+					: t(
+							"Request a connection, then open your resume in the desktop editor. Choose Connect a browser and confirm the matching request number.",
+							"先请求连接，再在桌面编辑器打开自己的简历。选择“连接浏览器”，核对并允许同一编号的请求。",
+						)}
 			</p>
 			{check && (
 				<p role="status">
@@ -421,13 +455,22 @@ export default function BrowserEditor({ scope, identitySignal }: EditorProps) {
 				disabled={!scope || pending}
 				onClick={() => {
 					setMessage("");
-					setPending(true);
+					if (!saved) setPending(true);
 					setAttempt((n) => n + 1);
 				}}
 			>
-				{pending ? t("Waiting for your PC…", "等待主电脑确认…") : t("Request connection", "请求连接")}
+				{saved
+					? t("Check access again", "重新检查权限")
+					: pending
+						? t("Waiting for your PC…", "等待主电脑确认…")
+						: t("Request connection", "请求连接")}
 			</button>
 			<p role="status">{message || (!scope ? t("Waiting for your PC…", "正在等待主电脑连接…") : "")}</p>
+			{saved && (
+				<button type="button" className="rr-link" onClick={closeTab}>
+					{t("Close resume in this tab", "在此标签页关闭简历")}
+				</button>
+			)}
 		</main>
 	);
 }

@@ -100,8 +100,12 @@ export class BrowserResume {
 		this.pending.clear();
 	}
 
-	private requireActive(grant: Grant) {
+	private requireActive(grant: Grant, userId: string, sessionId: string) {
 		if (this.grant !== grant || grant.expires <= Date.now()) throw new Error("RESUME_ACCESS_ENDED");
+		if (userId !== grant.accountId || sessionId !== grant.sessionId) {
+			this.close();
+			throw new Error("RESUME_ACCESS_ENDED");
+		}
 	}
 
 	async dispatch(consumer: string, operation: string, input: Record<string, unknown>) {
@@ -136,11 +140,7 @@ export class BrowserResume {
 		)
 			throw new Error("RESUME_INVALID_EDIT");
 		const { fetch, headers, user, sessionId } = await this.account();
-		this.requireActive(grant);
-		if (user.id !== grant.accountId || sessionId !== grant.sessionId) {
-			this.close();
-			throw new Error("RESUME_ACCESS_ENDED");
-		}
+		this.requireActive(grant, user.id, sessionId);
 		if (status) return { state: "active", check: "", grant: grant.id };
 		const url = this.origin + "/api/openapi/resumes/" + grant.resumeId;
 		headers.set("content-type", "application/json");
@@ -166,12 +166,13 @@ export class BrowserResume {
 				res.status === 409 ? "RESUME_VERSION_CONFLICT" : res.status === 403 ? "RESUME_LOCKED" : "RESUME_UNAVAILABLE",
 			);
 		const result = await res.json();
-		this.requireActive(grant);
+		const current = await this.account();
+		this.requireActive(grant, current.user.id, current.sessionId);
 		return {
 			name: result.name,
 			updatedAt: result.updatedAt,
 			data: result.data,
-			account: user.name,
+			account: current.user.name,
 			owner: createHash("sha256").update(grant.sessionId).digest("hex"),
 		};
 	}

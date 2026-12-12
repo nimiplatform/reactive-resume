@@ -6,13 +6,14 @@ const documentId = "cccccccc-cccc-4ccc-accc-cccccccccccc";
 const revision = "2026-12-03T04:00:00.000Z";
 const account = { name: "Example", id: "test-account", isAnonymous: false };
 function workspace(onRequest?: (request: Request) => void) {
-	let sessionId = "synthetic-session";
+	let sessionId: string | null = "synthetic-session";
+	let user = account;
 	const requests: Request[] = [];
 	const business = async (request: Request) => {
 		requests.push(request.clone());
 		onRequest?.(request);
 		if (new URL(request.url).pathname === "/api/auth/get-session")
-			return Response.json({ user: account, session: { id: sessionId } });
+			return Response.json(sessionId ? { user, session: { id: sessionId } } : null);
 		if (new URL(request.url).pathname !== "/api/openapi/resumes/" + documentId || !request.headers.get("cookie"))
 			return new Response(null, { status: 403 });
 		if (request.method === "PATCH") {
@@ -41,6 +42,12 @@ function workspace(onRequest?: (request: Request) => void) {
 		changeBusinessSession: () => {
 			sessionId = "new-synthetic-session";
 		},
+		changeBusinessUser: () => {
+			user = { ...account, id: "other-account" };
+		},
+		signOut: () => {
+			sessionId = null;
+		},
 	};
 }
 afterEach(() => vi.useRealTimers());
@@ -55,7 +62,9 @@ it("needs an explicit PC document selection, scopes it to the verified source an
 	const value = await provider.dispatch("web-subject", "resume.read", { grant });
 	expect(value).toMatchObject({ name: "Sample", account: "Example" });
 	expect(JSON.stringify(value)).not.toContain("synthetic-session");
-	expect(requests.at(-1)?.headers.get("x-account-id")).toBe("test-account");
+	expect(requests.findLast((request) => request.url.endsWith(documentId))?.headers.get("x-account-id")).toBe(
+		"test-account",
+	);
 });
 it("sends just the allowed changes to the originally selected document, with an obligatory revision", async () => {
 	const { provider, approve, requests } = workspace();
@@ -66,7 +75,7 @@ it("sends just the allowed changes to the originally selected document, with an 
 		provider.dispatch("web-subject", "resume.save", { ...edit, expectedUpdatedAt: "2025-01-01T00:00:00Z" }),
 	).rejects.toThrow("RESUME_VERSION_CONFLICT");
 	await provider.dispatch("web-subject", "resume.save", { ...edit, expectedUpdatedAt: revision });
-	const last = requests.at(-1);
+	const last = requests.findLast((request) => request.method === "PATCH");
 	if (!last) throw new Error("Expected a document patch");
 	expect(new URL(last.url).pathname).toBe("/api/openapi/resumes/" + documentId);
 	expect(await last.json()).toEqual({
@@ -121,6 +130,38 @@ it("withholds a response if the grant expires while the selected document loads"
 	const grant = await approve();
 	expire = true;
 	await expect(provider.dispatch("web-subject", "resume.read", { grant })).rejects.toThrow("RESUME_ACCESS_ENDED");
+});
+
+it.each(["signOut", "changeBusinessUser", "changeBusinessSession"] as const)(
+	"withholds the document when %s happens during a read",
+	async (change) => {
+		let reading = false;
+		const app = workspace((request) => {
+			if (reading && request.url.endsWith(documentId)) app[change]();
+		});
+		const grant = await app.approve();
+		reading = true;
+		await expect(app.provider.dispatch("web-subject", "resume.read", { grant })).rejects.toThrow(
+			/RESUME_(ACCOUNT_REQUIRED|ACCESS_ENDED)/,
+		);
+	},
+);
+
+it("honors revocation during the final business session check after saving", async () => {
+	let saved = false;
+	const { provider, approve } = workspace((request) => {
+		if (request.method === "PATCH") saved = true;
+		if (saved && new URL(request.url).pathname === "/api/auth/get-session") provider.close();
+	});
+	const grant = await approve();
+	await expect(
+		provider.dispatch("web-subject", "resume.save", {
+			grant,
+			expectedUpdatedAt: revision,
+			headline: "Edit",
+			summary: "",
+		}),
+	).rejects.toThrow("RESUME_ACCESS_ENDED");
 });
 
 it("rejects an operation delivered to another registration without opening a document request", async () => {

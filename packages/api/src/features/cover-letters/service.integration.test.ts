@@ -196,19 +196,24 @@ describe.skipIf(!process.env.COVER_LETTER_TEST_DATABASE_URL)("cover-letter owned
 				committed = true;
 				return result;
 			});
-		let blocked = false;
 		try {
-			for (let attempt = 0; attempt < 100 && !committed && !blocked; attempt++) {
-				const result = await getPool().query(
-					"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0) AS blocked",
-				);
-				blocked = result.rows[0].blocked;
-			}
+			// Wait for PostgreSQL to report lock contention. A fast observer can
+			// otherwise exhaust its queries before the second connection starts.
+			await vi.waitFor(
+				async () => {
+					if (committed) return;
+					const result = await getPool().query(
+						"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0) AS blocked",
+					);
+					expect(result.rows[0].blocked).toBe(true);
+				},
+				{ timeout: 2500, interval: 10 },
+			);
+			expect(committed).toBe(false);
 		} finally {
 			release();
+			await Promise.all([writing, saving]);
 		}
-		await Promise.all([writing, saving]);
-		expect(blocked).toBe(true);
 		expect(await outcomes()).toEqual([{ id: "streaming", accepted: 1, status: "accepted" }]);
 		expect((await service.getById({ userId: "alice", id: letter.id })).content).toBe("<p>New</p>");
 	});

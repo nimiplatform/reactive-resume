@@ -2,11 +2,19 @@ import type { NimiShellElement } from "@nimiplatform/app-shell";
 
 export const documentGrantKey = "reactive-resume.selected-document.v1";
 const bindingKey = "reactive-resume.business-context.v1";
-type Binding = { owner?: string };
+type Binding = { owner?: string; targetRef?: string };
 let binding: Binding = JSON.parse(sessionStorage.getItem(bindingKey) ?? "null") ?? {};
 
 function persist() {
 	sessionStorage.setItem(bindingKey, JSON.stringify(binding));
+}
+
+export function bindDocumentTarget(targetRef: string) {
+	binding.targetRef = targetRef;
+}
+
+export function documentTarget() {
+	return binding.targetRef;
 }
 
 export function bindDocumentOwner(owner: string) {

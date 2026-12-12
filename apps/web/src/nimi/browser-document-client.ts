@@ -1,5 +1,6 @@
 import type { NimiAppScope } from "@nimiplatform/app-shell";
 import type { ResumeData } from "@reactive-resume/schema/resume/data";
+import { bindDocumentTarget, documentTarget } from "./business-binding";
 
 export type BrowserDocument = { name: string; updatedAt: string; account: string; owner: string; data: ResumeData };
 type Edit = { expectedUpdatedAt: string; headline: string; summary: string };
@@ -13,8 +14,16 @@ export async function callDocument(
 	edit?: Edit,
 ) {
 	const api = scope.client.integration;
-	const eligible = (await api.listCatalog()).filter(
-		(row) => row.integrationId === "io.github.nimiplatform.reactive-resume.document.v2" && row.available,
+	const selected = code ? documentTarget() : undefined;
+	if (code && !selected) throw new Error("RESUME_ACCESS_ENDED");
+	const catalog = await api.listCatalog().catch(() => {
+		throw new DocumentAccessUnavailable(zh ? "暂时无法核对主电脑的访问权限。" : "Unable to check access on your PC.");
+	});
+	const eligible = catalog.filter(
+		(row) =>
+			row.integrationId === "io.github.nimiplatform.reactive-resume.document.v2" &&
+			row.available &&
+			(!selected || row.targetRef === selected),
 	);
 	if (!eligible.length)
 		throw new DocumentAccessUnavailable(
@@ -22,15 +31,21 @@ export async function callDocument(
 				? "请在主电脑打开并保持 Reactive Resume 桌面版运行。"
 				: "Open Reactive Resume on your PC and leave it running.",
 		);
-	const targets = eligible.filter((row) => row.permittedOperations.includes(operation));
+	// Every editor operation depends on the same PC's document grant and read access.
+	const targets = eligible.filter(
+		(row) => row.permittedOperations.includes("resume.status") && row.permittedOperations.includes("resume.read"),
+	);
 	const [target, other] = targets;
 	if (!target || other)
 		throw new DocumentAccessUnavailable(
 			zh
-				? "请在 Nimi Home 的集成页面为该浏览器选择一个简历服务并允许此操作。"
-				: "In Nimi Home Integrations, allow this browser to use one resume provider.",
+				? "请在 Nimi Home 的集成页面为此浏览器选择一个简历服务，并允许检查连接和读取简历。"
+				: "In Nimi Home Integrations, allow this browser to check access and read resumes on one PC.",
 		);
+	if (operation === "resume.save" && !target.permittedOperations.includes(operation))
+		throw new Error(zh ? "请在 Nimi Home 中允许保存简历。" : "Allow saving this resume in Nimi Home.");
 	scope.signal.throwIfAborted();
+	if (!code) bindDocumentTarget(target.targetRef);
 	let call = await api.invoke({
 		targetRef: target.targetRef,
 		operation,
@@ -45,8 +60,8 @@ export async function callDocument(
 			if (Date.now() > deadline)
 				throw new Error(
 					zh
-						? "主电脑未及时确认结果；请重新读取简历。"
-						: "The PC has not confirmed the result. Reload the resume before trying again.",
+						? "主电脑未及时确认结果。请保留此标签页，核对权限和当前版本后再试。"
+						: "The PC did not confirm the result. Keep this tab open and check access and the latest version before trying again.",
 				);
 			await new Promise((resolve) => setTimeout(resolve, 200));
 			call = await api.getCall({ callId: call.callId });
@@ -59,9 +74,13 @@ export async function callDocument(
 	}
 }
 
+export function accessEnded(cause: unknown) {
+	return cause instanceof Error && /RESUME_ACCESS_ENDED|RESUME_ACCOUNT_REQUIRED/.test(cause.message);
+}
+
 export function documentIssue(cause: unknown) {
 	const m = cause instanceof Error ? cause.message : String(cause);
-	if (/RESUME_ACCESS_ENDED|RESUME_ACCOUNT_REQUIRED/.test(m))
+	if (accessEnded(cause))
 		return zh
 			? "访问已结束。请在桌面版重新选择简历并确认浏览器请求。"
 			: "Access ended. Select the resume on your PC and confirm the new browser request.";
