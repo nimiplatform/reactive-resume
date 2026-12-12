@@ -1,14 +1,16 @@
+import type { NimiLocalAppIntegrationClient } from "@nimiplatform/sdk/app";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { BrowserResume } from "../../src-electron/browser-resume";
 
 const documentId = "cccccccc-cccc-4ccc-accc-cccccccccccc";
 const revision = "2026-12-03T04:00:00.000Z";
 const account = { name: "Example", id: "test-account", isAnonymous: false };
-function workspace() {
+function workspace(onRequest?: (request: Request) => void) {
 	let sessionId = "synthetic-session";
 	const requests: Request[] = [];
 	const business = async (request: Request) => {
 		requests.push(request.clone());
+		onRequest?.(request);
 		if (new URL(request.url).pathname === "/api/auth/get-session")
 			return Response.json({ user: account, session: { id: sessionId } });
 		if (new URL(request.url).pathname !== "/api/openapi/resumes/" + documentId || !request.headers.get("cookie"))
@@ -89,4 +91,61 @@ it("invalidates access after business-session changes, manual revocation or expi
 	expect(await provider.dispatch("web-subject", "resume.status", { action: "check", grant })).toMatchObject({
 		state: "ended",
 	});
+});
+
+it("does not start a save when the grant expires during the account check", async () => {
+	vi.useFakeTimers({ toFake: ["Date"] });
+	let expire = false;
+	const { provider, approve, requests } = workspace((request) => {
+		if (expire && new URL(request.url).pathname === "/api/auth/get-session") vi.setSystemTime(Date.now() + 3_600_000);
+	});
+	const grant = await approve();
+	expire = true;
+	await expect(
+		provider.dispatch("web-subject", "resume.save", {
+			grant,
+			expectedUpdatedAt: revision,
+			headline: "Edit",
+			summary: "",
+		}),
+	).rejects.toThrow("RESUME_ACCESS_ENDED");
+	expect(requests.some((request) => request.method === "PATCH")).toBe(false);
+});
+
+it("withholds a response if the grant expires while the selected document loads", async () => {
+	vi.useFakeTimers({ toFake: ["Date"] });
+	let expire = false;
+	const { provider, approve } = workspace((request) => {
+		if (expire && new URL(request.url).pathname.endsWith(documentId)) vi.setSystemTime(Date.now() + 3_600_000);
+	});
+	const grant = await approve();
+	expire = true;
+	await expect(provider.dispatch("web-subject", "resume.read", { grant })).rejects.toThrow("RESUME_ACCESS_ENDED");
+});
+
+it("rejects an operation delivered to another registration without opening a document request", async () => {
+	const { provider, requests } = workspace();
+	const controller = new AbortController();
+	const complete = vi.fn(() => controller.abort());
+	await provider.serve(
+		{
+			registerProvider: async () => ({ targetRef: "active" }),
+			pollProvider: async () => ({
+				calls: [
+					{
+						callId: "call",
+						targetRef: "other",
+						consumerRef: "web-subject",
+						operation: "resume.status",
+						inputJson: JSON.stringify({ action: "request", grant: "" }),
+					},
+				],
+			}),
+			completeProvider: complete,
+			unregisterProvider: async () => {},
+		} as unknown as NimiLocalAppIntegrationClient,
+		controller.signal,
+	);
+	expect(complete).toHaveBeenCalledWith({ callId: "call", resultJson: "", errorCode: "RESUME_ACCESS_ENDED" });
+	expect(requests).toHaveLength(0);
 });

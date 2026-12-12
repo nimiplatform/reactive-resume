@@ -100,6 +100,10 @@ export class BrowserResume {
 		this.pending.clear();
 	}
 
+	private requireActive(grant: Grant) {
+		if (this.grant !== grant || grant.expires <= Date.now()) throw new Error("RESUME_ACCESS_ENDED");
+	}
+
 	async dispatch(consumer: string, operation: string, input: Record<string, unknown>) {
 		if (!consumer) throw new Error("RESUME_ACCESS_ENDED");
 		const grant = this.grant;
@@ -132,8 +136,9 @@ export class BrowserResume {
 		)
 			throw new Error("RESUME_INVALID_EDIT");
 		const { fetch, headers, user, sessionId } = await this.account();
-		if (this.grant !== grant || user.id !== grant.accountId || sessionId !== grant.sessionId) {
-			if (this.grant === grant) this.close();
+		this.requireActive(grant);
+		if (user.id !== grant.accountId || sessionId !== grant.sessionId) {
+			this.close();
 			throw new Error("RESUME_ACCESS_ENDED");
 		}
 		if (status) return { state: "active", check: "", grant: grant.id };
@@ -161,7 +166,7 @@ export class BrowserResume {
 				res.status === 409 ? "RESUME_VERSION_CONFLICT" : res.status === 403 ? "RESUME_LOCKED" : "RESUME_UNAVAILABLE",
 			);
 		const result = await res.json();
-		if (this.grant !== grant) throw new Error("RESUME_ACCESS_ENDED");
+		this.requireActive(grant);
 		return {
 			name: result.name,
 			updatedAt: result.updatedAt,
@@ -187,6 +192,7 @@ export class BrowserResume {
 					let resultJson = "";
 					let errorCode = "";
 					try {
+						if (call.targetRef !== targetRef) throw new Error("RESUME_ACCESS_ENDED");
 						resultJson = JSON.stringify(
 							await this.dispatch(call.consumerRef, call.operation, JSON.parse(call.inputJson)),
 						);
