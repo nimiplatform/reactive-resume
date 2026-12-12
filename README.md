@@ -415,9 +415,9 @@ weekly. Triaged bugs become `status: confirmed`; feature proposals become `statu
 This fork is based on [Reactive Resume 6.1.2](https://github.com/reactive-resume/reactive-resume/commit/a7a59fe56dc7131a076f0ef58276955347198fc2).
 The supervised Electron app uses the original React editor, Better Auth, Node API and PostgreSQL. Its AI routes use the Nimi runtime. For publishing, a user explicitly sends a private copy to their own Reactive Resume instance and reviews it there. See [the user introduction](./NIMI_APP.md).
 
-Use pnpm 10.34.7. The upstream workspace declares Node 26 and App Tools targets Node 24.22.3 or later in the 24.x line. Use the upstream toolchain for business builds and the matching App Tools toolchain for lifecycle commands. The workspace uses App Tools 0.16.0-rc.36, SDK 0.24.0-rc.19, Kit 0.24.0-rc.31, the Vercel AI adapter 0.8.0-rc.8 and nimi-coding 0.7.1.
+Use the Node and pnpm versions in `package.json`. Install from the public registry with `pnpm install --frozen-lockfile`. Run `pnpm exec nimi-app check --production` and `pnpm run typecheck` before testing.
 
-The workspace overrides in `pnpm-workspace.yaml` point to the shared development archives under the sibling Nimi checkout’s `.nimi/local/pc-wave-tarballs/` directory. Use the same archives for `pnpm install --frozen-lockfile`. Public release requires registry resolutions.
+The Nimi button at the window edge opens model settings. In a Web session, closing an authorized document clears its local copy and keeps the account signed in. Verify the unsaved-changes prompt before closing a draft.
 
 - Start the desktop app with `pnpm exec nimi-app dev --shell electron`. Use the current registration list and its resume selector to reopen existing data. The installed Windows package needs the official Nimi Runtime service.
 - Run `pnpm exec nimi-app test` with Poppler's `pdftotext` and Git Bash on PATH on Windows. The native test entry creates a separate local PostgreSQL cluster. You can also supply a local test server through `TEST_DB_ADMIN_URL`.
