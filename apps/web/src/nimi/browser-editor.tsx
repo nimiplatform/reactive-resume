@@ -3,7 +3,7 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { LazyMotion, domAnimation } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { richTextExtensions } from "../components/input/rich-text-extensions";
 import { toPreviewHtml, hasUnsupportedTableMarkup } from "../components/input/rich-text-markup";
 import { createResumePdfBlob } from "../features/resume/export/pdf-document";
@@ -15,15 +15,13 @@ import {
 	DocumentAccessUnavailable,
 	documentIssue,
 } from "./browser-document-client";
-import { bindDocumentOwner, documentGrantKey } from "./business-binding";
+import { bindDocumentOwner, clearBusinessBinding, documentGrantKey } from "./business-binding";
 const zh = navigator.language.startsWith("zh");
 const t = (en: string, cn: string) => (zh ? cn : en);
 const plain = (html: string) => new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
 type EditorProps = {
 	scope: NimiAppScope | null;
-	identitySignal: AbortSignal | null;
-	settings: () => void;
-	end: () => void;
+	identitySignal: AbortSignal;
 };
 
 type Draft = { grant: string; revision: string; headline: string; summary: string; proposal: string };
@@ -33,12 +31,11 @@ function DocumentEditor({
 	scope,
 	identitySignal,
 	code,
-	settings,
 	end,
-}: { initial: BrowserDocument; code: string } & EditorProps) {
+}: { initial: BrowserDocument; code: string; end: () => void } & EditorProps) {
 	const identity = identitySignal;
 	const [restored] = useState(() => {
-		const prior = identity ? drafts.get(identity) : undefined;
+		const prior = drafts.get(identity);
 		return prior?.grant === code ? prior : undefined;
 	});
 	const [doc, setDoc] = useState(initial);
@@ -67,7 +64,6 @@ function DocumentEditor({
 	});
 	const dirty = headline !== doc.data.basics.headline || summary !== doc.data.summary.content;
 	useEffect(() => {
-		if (!identity) return;
 		if (dirty || proposal) drafts.set(identity, { grant: code, revision: doc.updatedAt, headline, summary, proposal });
 		else drafts.delete(identity);
 	}, [identity, dirty, proposal, code, doc.updatedAt, headline, summary]);
@@ -127,8 +123,8 @@ function DocumentEditor({
 						{
 							role: "system",
 							text: t(
-								"Write one concise professional summary using only the supplied headline and experience. Return the suggested wording only.",
-								"根据给出的职位和经历改写成一句简洁的中文职业摘要，只返回建议措辞。不得虚构经历。",
+								"Rewrite the summary in its original language. Keep the specific work and results in the supplied headline and summary. Do not invent skills, numbers or experience. Return just the revised paragraph.",
+								"用原文语言改写职业摘要，保留职位和原文中的实际工作与成果。不要添加原文没有的技能、数字或经历。只返回改写后的段落。",
 							),
 						},
 						{ role: "user", text: JSON.stringify({ headline, summary: plain(summary) }) },
@@ -254,7 +250,11 @@ function DocumentEditor({
 					)}
 					<div className="rr-assistant">
 						<h2>{t("Writing assistant", "写作助手")}</h2>
-						<button type="button" disabled={!scope || !!busy || readOnlyTable} onClick={() => setAsk(true)}>
+						<button
+							type="button"
+							disabled={!scope || !!busy || readOnlyTable || (!headline.trim() && !plain(summary).trim())}
+							onClick={() => setAsk(true)}
+						>
 							{busy === "ai" ? t("Writing a suggestion…", "正在生成建议…") : t("Suggest a summary", "生成摘要建议")}
 						</button>
 						{ask && (
@@ -267,7 +267,10 @@ function DocumentEditor({
 								</p>
 								<div className="rr-actions">
 									<button onClick={() => setAsk(false)}>{t("Cancel", "取消")}</button>
-									<button disabled={!scope} onClick={() => void suggest()}>
+									<button
+										disabled={!scope || !!busy || (!headline.trim() && !plain(summary).trim())}
+										onClick={() => void suggest()}
+									>
 										{t("Send to my model", "发送给我的模型")}
 									</button>
 								</div>
@@ -279,13 +282,27 @@ function DocumentEditor({
 								<button onClick={() => applyHint(proposal)}>{t("Use this wording", "采用这段措辞")}</button>
 							</section>
 						)}
-						<button className="rr-link" type="button" disabled={!scope} onClick={settings}>
-							{t("Model settings", "模型设置")}
-						</button>
 					</div>
-					<button type="button" className="rr-link" onClick={end}>
-						{t("Disconnect this document", "断开文档连接")}
+					<button
+						type="button"
+						className="rr-link"
+						onClick={() => {
+							if (
+								!dirty ||
+								window.confirm(t("Discard unsaved changes to this resume?", "放弃对这份简历未保存的修改？"))
+							)
+								end();
+						}}
+						disabled={!!busy}
+					>
+						{t("Close resume in this tab", "在此标签页关闭简历")}
 					</button>
+					<p>
+						{t(
+							"To revoke browser access, choose End browser access on your PC.",
+							"要撤销授权，请在主电脑选择“结束浏览器访问”。",
+						)}
+					</p>
 				</section>
 				<section aria-label={t("Resume preview", "简历预览")} className="rr-preview">
 					<ResumePreviewClient data={preview} pageScale={0.68} showPageNumbers />
@@ -295,7 +312,7 @@ function DocumentEditor({
 	);
 }
 
-export default function BrowserEditor({ scope, identitySignal, settings, end }: EditorProps) {
+export default function BrowserEditor({ scope, identitySignal }: EditorProps) {
 	const [saved, setSaved] = useState(() => sessionStorage.getItem(documentGrantKey) ?? "");
 	const [pending, setPending] = useState(false);
 	const [check, setCheck] = useState("");
@@ -304,10 +321,15 @@ export default function BrowserEditor({ scope, identitySignal, settings, end }: 
 	const [message, setMessage] = useState("");
 	const [locale, setLocale] = useState(false);
 	const loaded = useRef("");
-	const onEnd = useRef(end);
-	useEffect(() => {
-		onEnd.current = end;
-	}, [end]);
+	const closeResume = useCallback(() => {
+		clearBusinessBinding();
+		drafts.delete(identitySignal);
+		loaded.current = "";
+		setSaved("");
+		setDoc(null);
+		setPending(false);
+		setCheck("");
+	}, [identitySignal]);
 	useEffect(() => {
 		void loadLocale(zh ? "zh-CN" : "en-US").then(() => setLocale(true));
 	}, []);
@@ -316,21 +338,13 @@ export default function BrowserEditor({ scope, identitySignal, settings, end }: 
 		let active = true;
 		let timer: number | undefined;
 		const expires = Date.now() + 120000;
-		const closed = () => {
-			sessionStorage.removeItem(documentGrantKey);
-			loaded.current = "";
-			setSaved("");
-			setDoc(null);
-			setPending(false);
-			onEnd.current();
-		};
 		async function update() {
 			if (!active || !scope) return;
 			try {
 				const state = await callDocument(scope, saved, "resume.status");
 				if (!active) return;
 				if (state.state === "ended") {
-					closed();
+					closeResume();
 					return;
 				}
 				if (state.state === "pending") {
@@ -365,7 +379,7 @@ export default function BrowserEditor({ scope, identitySignal, settings, end }: 
 					(saved && cause instanceof DocumentAccessUnavailable) ||
 					(cause instanceof Error && /RESUME_ACCESS_ENDED|RESUME_ACCOUNT_REQUIRED/.test(cause.message))
 				) {
-					closed();
+					closeResume();
 					return;
 				}
 				setPending(false);
@@ -377,25 +391,12 @@ export default function BrowserEditor({ scope, identitySignal, settings, end }: 
 			active = false;
 			clearTimeout(timer);
 		};
-	}, [scope, saved, pending, attempt]);
-	const unlink = () => {
-		sessionStorage.removeItem(documentGrantKey);
-		setDoc(null);
-		setSaved("");
-		end();
-	};
+	}, [scope, saved, pending, attempt, closeResume]);
 	if (doc && locale)
 		return (
 			<I18nProvider i18n={i18n}>
 				<LazyMotion features={domAnimation}>
-					<DocumentEditor
-						initial={doc}
-						scope={scope}
-						identitySignal={identitySignal}
-						code={saved}
-						settings={settings}
-						end={unlink}
-					/>
+					<DocumentEditor initial={doc} scope={scope} identitySignal={identitySignal} code={saved} end={closeResume} />
 				</LazyMotion>
 			</I18nProvider>
 		);

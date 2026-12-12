@@ -8,20 +8,26 @@ import {
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ResumeModelSettingsContext } from "../features/settings/ai/model-settings-context";
-import { clearBusinessBinding, observeShellSignOut } from "./business-binding";
+import { observeShellSignOut } from "./business-binding";
 import { DesktopShellInvokeContext, type DesktopShellInvoke } from "./desktop-bridge-context";
 import "./styles.css";
 
 const BrowserEditor = lazy(() => import("./browser-editor"));
 
 const Product = lazy(async () => {
-	const [{ RouterProvider, createHashHistory }, { getRouter }, { receivePostingCapture }, { trackInputModality }] =
-		await Promise.all([
-			import("@tanstack/react-router"),
-			import("../router"),
-			import("../features/applications/capture"),
-			import("../libs/input-modality"),
-		]);
+	const [
+		{ RouterProvider, createHashHistory },
+		{ getRouter },
+		{ receivePostingCapture },
+		{ trackInputModality },
+		{ orpc },
+	] = await Promise.all([
+		import("@tanstack/react-router"),
+		import("../router"),
+		import("../features/applications/capture"),
+		import("../libs/input-modality"),
+		import("../libs/orpc/client"),
+	]);
 	trackInputModality();
 	receivePostingCapture();
 	return {
@@ -53,6 +59,14 @@ const Product = lazy(async () => {
 					active = false;
 				};
 			}, [invokeDesktopCommand]);
+			useEffect(() => {
+				if (!router) return;
+				const refresh = () => {
+					void router.options.context.queryClient.invalidateQueries({ queryKey: orpc.aiProviders.list.queryKey() });
+				};
+				document.addEventListener("nimi:slot-change", refresh);
+				return () => document.removeEventListener("nimi:slot-change", refresh);
+			}, [router]);
 			if (error) return <p role="alert">{error}</p>;
 			return router ? <RouterProvider router={router} /> : null;
 		},
@@ -138,53 +152,26 @@ function ResumeShellFrame({
 	const identitySignal = snapshot?.identity.status === "signed-in" ? snapshot.identity.signal : null;
 	const openModels = scope ? () => (shell ?? getNimiShell())?.openModelDrawer("main") : null;
 
-	const endWebSession = () => {
-		clearBusinessBinding();
-		const activeShell = shell ?? getNimiShell();
-		if (activeShell?.session?.account.kind === "app-session") {
-			void activeShell.session.account.signOut();
-		}
-	};
-
+	if (!identitySignal || snapshot?.pendingRevocation) return null;
 	return (
-		<div className="flex h-dvh min-h-0 flex-col">
-			<header className="rr-toolbar">
-				{!desktop && (
-					<span className="rr-brand">
-						<img src="/icon/light.svg" width="28" height="28" alt="" />
-						Reactive Resume
-					</span>
-				)}
-				<nimi-model-pill slot-id="main" />
-				{desktop && <nimi-model-pill slot-id="transcribe" />}
-				{desktop && <nimi-model-pill slot-id="speech" />}
-				<nimi-status-pill variant="pill" align="end" />
-			</header>
-			<div className="relative isolate min-h-0 flex-1 overflow-auto [contain:layout_paint]">
-				<DesktopShellInvokeContext.Provider value={invokeDesktopCommand ?? null}>
-					<ResumeModelSettingsContext.Provider value={openModels}>
-						<Suspense fallback={null}>
-							{desktop ? (
-								scope ? (
-									<Product key={viewKey ?? "desktop"} invokeDesktopCommand={invokeDesktopCommand} />
-								) : (
-									<p role="status" className="rr-shell-status">
-										{zh ? "正在等待 Nimi 本地运行时连接…" : "Waiting for Nimi local runtime…"}
-									</p>
-								)
-							) : identitySignal && viewKey ? (
-								<BrowserEditor
-									key={viewKey}
-									scope={scope}
-									identitySignal={identitySignal}
-									settings={() => (shell ?? getNimiShell())?.openModelDrawer("main")}
-									end={endWebSession}
-								/>
-							) : null}
-						</Suspense>
-					</ResumeModelSettingsContext.Provider>
-				</DesktopShellInvokeContext.Provider>
-			</div>
+		<div className="relative isolate h-dvh min-h-0 overflow-auto [contain:layout_paint]">
+			<DesktopShellInvokeContext.Provider value={invokeDesktopCommand ?? null}>
+				<ResumeModelSettingsContext.Provider value={openModels}>
+					<Suspense fallback={null}>
+						{desktop ? (
+							scope ? (
+								<Product key={viewKey ?? "desktop"} invokeDesktopCommand={invokeDesktopCommand} />
+							) : (
+								<p role="status" className="rr-shell-status">
+									{zh ? "正在连接简历工作区…" : "Connecting to your resumes…"}
+								</p>
+							)
+						) : viewKey ? (
+							<BrowserEditor key={viewKey} scope={scope} identitySignal={identitySignal} />
+						) : null}
+					</Suspense>
+				</ResumeModelSettingsContext.Provider>
+			</DesktopShellInvokeContext.Provider>
 		</div>
 	);
 }

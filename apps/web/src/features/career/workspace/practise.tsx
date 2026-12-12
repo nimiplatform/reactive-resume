@@ -700,7 +700,7 @@ function Session({
 				) : !canTalk ? (
 					<p className="rounded-lg bg-sunken px-3.5 py-3 text-[13px] leading-[19px] text-ink-2">
 						{__NIMI_RESUME__ ? (
-							<Trans>Choose a transcription model in Nimi model settings, or type your answer.</Trans>
+							<Trans>Choose a transcription model with the Nimi button or type your answer.</Trans>
 						) : (
 							<Trans>
 								This browser can't take dictation, and none of your AI connections can transcribe speech (OpenAI, Google
@@ -1157,7 +1157,7 @@ function useVoiceSettings() {
 	): VoiceChoice => {
 		const provider = list.find((item) => item.id === id) ?? (id === BROWSER && !__NIMI_RESUME__ ? undefined : list[0]);
 		if (!provider && __NIMI_RESUME__)
-			return { providerId: UNCONFIGURED, label: t`Choose a model in Nimi model settings.`, model: "", models: [] };
+			return { providerId: UNCONFIGURED, label: t`No model selected`, model: "", models: [] };
 		if (!provider) return { providerId: BROWSER, label: t`Your browser`, model: "", models: [] };
 		const models = (provider.voiceModels ?? AI_VOICE_MODELS[provider.provider])?.[kind] ?? [];
 		return {
@@ -1190,7 +1190,10 @@ function VoiceSettingsPanel({ voice, audio, disabled }: VoiceSettingsPanelProps)
 	if (__NIMI_RESUME__ && !transcribers.length && !readers.length)
 		return (
 			<p>
-				<Trans>Choose a transcription or speech model in Nimi model settings to use voice practice.</Trans>
+				<Trans>
+					Use the Nimi button at the edge of the window to choose a voice for questions or a transcription model for
+					answers.
+				</Trans>
 			</p>
 		);
 	// Nothing to choose: no connection offers speech, so the browser does both. Two quiet lines say so (N7).
@@ -1234,7 +1237,7 @@ function VoiceSettingsPanel({ voice, audio, disabled }: VoiceSettingsPanelProps)
 							onChange={(speakWith, speakModel) => update({ speakWith, speakModel })}
 						/>
 					</div>
-					{!browserTranscribes && (
+					{!browserTranscribes && settings.transcribe.providerId !== UNCONFIGURED && (
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<label htmlFor={`${id}-keep`} className="flex items-start gap-2.5 text-[13px]/[18px] text-ink-3">
 								<Checkbox
@@ -1291,6 +1294,14 @@ type VoiceSelectProps = {
 
 /** A connection (or the browser) for one kind of speech, and its model when the connection offers several. */
 function VoiceSelect({ id, label, choice, connections, browser, disabled, onChange }: VoiceSelectProps) {
+	if (__NIMI_RESUME__) {
+		return (
+			<div className="grid gap-1.5">
+				<span className="text-sm font-medium">{label}</span>
+				<span className="text-sm text-ink-3">{choice.model || choice.label}</span>
+			</div>
+		);
+	}
 	return (
 		<div className="grid content-start gap-1.5">
 			<Label htmlFor={id}>{label}</Label>
@@ -1305,7 +1316,6 @@ function VoiceSelect({ id, label, choice, connections, browser, disabled, onChan
 						{provider.label}
 					</option>
 				))}
-				{choice.providerId === UNCONFIGURED && <option value={UNCONFIGURED}>{choice.label}</option>}
 				{(browser || choice.providerId === BROWSER) && <option value={BROWSER}>{t`Your browser`}</option>}
 			</NativeSelect>
 			{choice.models.length > 1 && (

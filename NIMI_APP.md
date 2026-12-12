@@ -8,7 +8,7 @@ Open **Dashboard** and choose **Start blank**, **Try a sample** or **Import**. E
 
 ## Work with the assistant
 
-Open **Model settings** and choose a text model. In the editor, open **Assistant**, enable the materials you want to share and describe the change. The consent dialog identifies the destination. Review the wording and cited evidence before accepting a suggestion into a copy. A cloud model receives the selected material through Nimi. Voice practice has separate transcription and speech selections.
+Use the Nimi button at the edge of the window to choose a text model. In the editor, open **Assistant**, enable the materials you want to share and describe the change. The consent dialog identifies the destination. Review the wording and cited evidence before accepting a suggestion into a copy. A cloud model receives the selected material through Nimi. Voice practice has separate transcription and speech selections.
 
 ## Edit one resume in your browser
 
@@ -16,7 +16,7 @@ Keep Reactive Resume open on your PC and sign in to the business account that ow
 
 For one hour, signed-in sessions of that Web App source under your Nimi account can read this entire document, edit its headline and summary, and download a PDF. The writing assistant asks before sending the headline and summary to your selected model. **Use this wording** puts the suggestion in your draft. **Save on PC** writes the changes to the original document. If another editor saves first, review the newer version before saving your draft.
 
-Choose **End browser access** in the desktop editor to revoke access. Closing the desktop app or ending its business account session also ends access. Keep using the desktop editor for the other sections, templates, applications and publishing.
+Closing a resume in a tab leaves your Nimi account signed in. To revoke the grant, choose **End browser access** in the desktop editor. Closing the desktop app or ending its business account session also ends access. Keep using the desktop editor for the other sections, templates, applications and publishing.
 
 ## Storage and sharing
 
