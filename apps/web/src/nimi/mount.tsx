@@ -1,3 +1,4 @@
+import { i18n } from "@lingui/core";
 import {
 	getNimiShell,
 	waitForNimiShell,
@@ -7,6 +8,7 @@ import {
 } from "@nimiplatform/app-shell";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { aiActionLabel } from "../features/ai/usage";
 import { ResumeModelSettingsContext, type ResumeModelSlot } from "../features/settings/ai/model-settings-context";
 import { observeShellSignOut } from "./business-binding";
 import { DesktopShellInvokeContext, type DesktopShellInvoke } from "./desktop-bridge-context";
@@ -149,6 +151,29 @@ function ResumeShellFrame({
 }) {
 	const desktop = carrier === "desktop";
 	const { shell, snapshot, scope, viewKey } = useNimiShellState(carrier);
+	useEffect(() => {
+		const slots = shell?.bootstrap.aiSlots;
+		if (!shell || !slots) return;
+		const syncLabels = () => {
+			if (!i18n.locale || i18n.locale.startsWith("en")) {
+				shell.setDeclaredSlots(slots);
+				return;
+			}
+			const labels: Record<string, string> = {
+				main: aiActionLabel("assistant"),
+				transcribe: aiActionLabel("transcription"),
+				speech: aiActionLabel("speech"),
+			};
+			shell.setDeclaredSlots(
+				slots.map((slot) => {
+					const label = labels[slot.slotId];
+					return label ? { ...slot, label } : slot;
+				}),
+			);
+		};
+		syncLabels();
+		return i18n.on("change", syncLabels);
+	}, [shell]);
 	const identitySignal = snapshot?.identity.status === "signed-in" ? snapshot.identity.signal : null;
 	const openModels =
 		scope && shell
