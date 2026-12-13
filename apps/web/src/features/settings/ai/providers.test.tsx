@@ -22,7 +22,7 @@ it("opens the host model settings without soliciting a private key", () => {
 	const configure = vi.fn();
 	open(configure);
 	fireEvent.click(screen.getByRole("button", { name: "Open model settings" }));
-	expect(configure).toHaveBeenCalledOnce();
+	expect(configure).toHaveBeenCalledExactlyOnceWith();
 	expect(screen.queryByRole("textbox")).toBeNull();
 });
 it("does not offer an unavailable configuration action outside the host", () => {

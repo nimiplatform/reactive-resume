@@ -39,7 +39,7 @@ export function resumeRuntime() {
 function readCapabilitySelection(
 	snapshot: NimiAIConfigSnapshot | null,
 	capability: string,
-	fallbackSlotId: string,
+	slotId: string,
 ): { label: string; selection: NimiAppAIConfigSelection } | null {
 	if (!snapshot) return null;
 	const selected = snapshot.effectiveSelections.find((item) => item.capabilityContract === capability);
@@ -51,11 +51,12 @@ function readCapabilitySelection(
 			: resource.oneofKind === "cloud"
 				? resource.cloud.target.label
 				: resource.external.target.displayName;
-	const slotId = snapshot.record?.slotId ?? fallbackSlotId;
+	if (snapshot.record && snapshot.record.slotId !== slotId)
+		throw new ResumeSelectionChanged("CONFLICT", "The selected model changed. Review your choice and try again.");
 	const expectedRevision = snapshot.record?.revision ?? snapshot.revision;
 	const selection: NimiAppAIConfigSelection = {
 		slotId,
-		...(expectedRevision ? { expectedRevision } : {}),
+		...(expectedRevision && expectedRevision !== "0" ? { expectedRevision } : {}),
 		...(resource.oneofKind === "local" && selected.localLoadoutRevision
 			? {
 					expectedLocalLoadoutRef: resource.local.loadoutRef,

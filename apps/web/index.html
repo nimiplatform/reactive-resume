@@ -13,6 +13,7 @@
 					const theme = match ? decodeURIComponent(match[1]) : "system";
 					const dark =
 						theme === "dark" || (theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+					document.documentElement.dataset.nimiScheme = dark ? "dark" : "light";
 					document.documentElement.classList.toggle("dark", dark);
 				} catch {
 					// Without cookies or matchMedia the page starts light, and the app corrects it once it loads.

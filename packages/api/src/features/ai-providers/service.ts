@@ -82,7 +82,7 @@ async function serverProvider(userId: string, reader: DbOrTx = db) {
 		baseUrl: null,
 		enabled: true,
 		isDefault: true,
-		testStatus: "ready",
+		testStatus: selection.textReady ? "ready" : "voice-only",
 		encryptedApiKey: "",
 		apiKeySalt: "",
 		apiKeyHash: "",
@@ -131,6 +131,8 @@ export const aiProvidersService = {
 		if (input.id !== serverProviderId(input.userId)) throw new ORPCError("NOT_FOUND");
 		const current = await serverProvider(input.userId, reader);
 		if (!current) throw new ResumeSelectionChanged("BAD_REQUEST", "Choose a model in Nimi model settings.");
+		if (!input.voice && current.testStatus !== "ready")
+			throw new ResumeSelectionChanged("BAD_REQUEST", "Choose a writing model in Nimi.");
 		assertAiDestination(current, input.voice);
 		return current;
 	},
@@ -138,7 +140,8 @@ export const aiProvidersService = {
 		const approved = approvedAiProviderId();
 		if (approved) return aiProvidersService.getRunnableById({ ...input, id: approved });
 		const current = await serverProvider(input.userId);
-		if (current) assertAiDestination(current);
+		if (current?.testStatus !== "ready") return null;
+		assertAiDestination(current);
 		return current;
 	},
 

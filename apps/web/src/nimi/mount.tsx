@@ -7,7 +7,7 @@ import {
 } from "@nimiplatform/app-shell";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ResumeModelSettingsContext } from "../features/settings/ai/model-settings-context";
+import { ResumeModelSettingsContext, type ResumeModelSlot } from "../features/settings/ai/model-settings-context";
 import { observeShellSignOut } from "./business-binding";
 import { DesktopShellInvokeContext, type DesktopShellInvoke } from "./desktop-bridge-context";
 import "./styles.css";
@@ -150,7 +150,10 @@ function ResumeShellFrame({
 	const desktop = carrier === "desktop";
 	const { shell, snapshot, scope, viewKey } = useNimiShellState(carrier);
 	const identitySignal = snapshot?.identity.status === "signed-in" ? snapshot.identity.signal : null;
-	const openModels = scope ? () => (shell ?? getNimiShell())?.openModelDrawer("main") : null;
+	const openModels =
+		scope && shell
+			? (slotId?: ResumeModelSlot) => shell.openCenter(slotId ? { section: "models", slotId } : { section: "models" })
+			: null;
 
 	if (!identitySignal || snapshot?.pendingRevocation) return null;
 	return (

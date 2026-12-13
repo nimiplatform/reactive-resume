@@ -1,13 +1,15 @@
-import type { NimiAppScope } from "@nimiplatform/app-shell";
+import type { NimiAppScope, NimiShellEvents } from "@nimiplatform/app-shell";
+import type { NimiAppAIConfigSelection } from "@nimiplatform/sdk/ai";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { LazyMotion, domAnimation } from "motion/react";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { richTextExtensions } from "../components/input/rich-text-extensions";
 import { toPreviewHtml, hasUnsupportedTableMarkup } from "../components/input/rich-text-markup";
 import { createResumePdfBlob } from "../features/resume/export/pdf-document";
 import { ResumePreviewClient } from "../features/resume/preview/preview.browser";
+import { ResumeModelSettingsContext } from "../features/settings/ai/model-settings-context";
 import { loadLocale } from "../libs/locale";
 import {
 	type BrowserDocument,
@@ -54,7 +56,28 @@ function DocumentEditor({
 	const [notice, setNotice] = useState("");
 	const [proposal, setProposal] = useState(restored?.proposal ?? "");
 
-	const [ask, setAsk] = useState(false);
+	const [ask, setAsk] = useState<{
+		label: string;
+		selection: NimiAppAIConfigSelection;
+		controller: AbortController;
+	} | null>(null);
+	const openModels = useContext(ResumeModelSettingsContext);
+	useEffect(() => {
+		if (!ask) return;
+		const changed = (event: Event) => {
+			if ((event as NimiShellEvents["nimi:slot-change"]).detail.slotId !== "main") return;
+			ask.controller.abort();
+			setAsk(null);
+			setNotice(
+				t("The writing model changed. Review your draft before sending.", "写作模型已更改。请核对草稿后再发送。"),
+			);
+		};
+		document.addEventListener("nimi:slot-change", changed);
+		return () => {
+			document.removeEventListener("nimi:slot-change", changed);
+			ask.controller.abort();
+		};
+	}, [ask]);
 	const [recent, setRecent] = useState<BrowserDocument | null>(
 		restored && restored.revision !== initial.updatedAt ? initial : null,
 	);
@@ -128,13 +151,52 @@ function DocumentEditor({
 			if (liveness.current) setBusy("");
 		}
 	}
+	async function reviewWritingModel() {
+		setBusy("model");
+		setNotice("");
+		try {
+			const snapshot = await scope.client.aiConfig.get({ slotId: "main" });
+			if (scope.signal.aborted || !liveness.current) return;
+			const target = snapshot.effectiveSelections.find((item) => item.capabilityContract === "text.generate");
+			const resource = target?.resource;
+			if (target?.state !== "ready" || !resource || snapshot.revision === "0") {
+				setNotice(t("Choose a writing model to get a suggestion.", "请先选择写作模型，再获取摘要建议。"));
+				openModels?.("main");
+				return;
+			}
+			const label =
+				resource.oneofKind === "local"
+					? resource.local.label
+					: resource.oneofKind === "cloud"
+						? resource.cloud.target.label
+						: resource.external.target.displayName;
+			setAsk({
+				label,
+				controller: new AbortController(),
+				selection: {
+					slotId: "main",
+					expectedRevision: snapshot.revision,
+					...(resource.oneofKind === "local" && target.localLoadoutRevision
+						? {
+								expectedLocalLoadoutRef: resource.local.loadoutRef,
+								expectedLocalLoadoutRevision: target.localLoadoutRevision,
+							}
+						: {}),
+				},
+			});
+		} catch (err) {
+			if (liveness.current && !scope.signal.aborted) setNotice(documentIssue(err));
+		} finally {
+			if (liveness.current) setBusy("");
+		}
+	}
 	async function suggest() {
-		setAsk(false);
+		if (!ask) return;
+		const signal = AbortSignal.any([scope.signal, ask.controller.signal]);
 		setBusy("ai");
 		setNotice("");
 		try {
-			if (!(await verifyAccess())) return;
-			setProposal("");
+			if (!(await verifyAccess()) || signal.aborted) return;
 			const executed = await scope.client.ai.scenario.execute(
 				{
 					type: "text-generate",
@@ -149,12 +211,9 @@ function DocumentEditor({
 						{ role: "user", text: JSON.stringify({ headline, summary: plain(summary) }) },
 					],
 				},
-				{
-					signal: scope.signal,
-					selection: { slotId: "main" },
-				},
+				{ signal, selection: ask.selection },
 			);
-			scope.signal.throwIfAborted();
+			signal.throwIfAborted();
 			const suggestion =
 				executed.output.type === "text-generate"
 					? executed.output.items
@@ -165,11 +224,14 @@ function DocumentEditor({
 					: "";
 			if (executed.output.type !== "text-generate" || executed.output.finishReason !== "stop" || !suggestion)
 				throw new Error(t("The model did not return a complete suggestion.", "模型没有返回完整建议。"));
-			if (liveness.current && (await verifyAccess())) setProposal(suggestion);
+			if (liveness.current && (await verifyAccess()) && !signal.aborted) setProposal(suggestion);
 		} catch (err) {
-			if (liveness.current) setNotice(documentIssue(err));
+			if (liveness.current && !signal.aborted) setNotice(documentIssue(err));
 		} finally {
-			if (liveness.current) setBusy("");
+			if (liveness.current) {
+				setAsk(null);
+				setBusy("");
+			}
 		}
 	}
 	const preview = useMemo(
@@ -266,21 +328,28 @@ function DocumentEditor({
 						<h2>{t("Writing assistant", "写作助手")}</h2>
 						<button
 							type="button"
-							disabled={!!busy || readOnlyTable || (!headline.trim() && !plain(summary).trim())}
-							onClick={() => setAsk(true)}
+							disabled={!!busy || !!ask || readOnlyTable || (!headline.trim() && !plain(summary).trim())}
+							onClick={() => void reviewWritingModel()}
 						>
 							{busy === "ai" ? t("Writing a suggestion…", "正在生成建议…") : t("Suggest a summary", "生成摘要建议")}
 						</button>
-						{ask && (
+						{ask && busy !== "ai" && (
 							<div role="group">
 								<p>
 									{t(
-										"Send only the headline and summary above to the text model selected in Nimi. You can review the result before saving.",
-										"只将上面的职位标题和摘要发送给 Nimi 中选定的文本模型。你可以先审阅建议，再决定是否保存。",
+										"Send only the headline and summary above to " +
+											ask.label +
+											". You can review the result before saving.",
+										"只将上面的职位标题和摘要发送给「" + ask.label + "」。你可以先审阅建议，再决定是否保存。",
 									)}
 								</p>
 								<div className="rr-actions">
-									<button onClick={() => setAsk(false)}>{t("Cancel", "取消")}</button>
+									{openModels && (
+										<button type="button" onClick={() => openModels("main")}>
+											{t("Choose a writing model", "选择写作模型")}
+										</button>
+									)}
+									<button onClick={() => setAsk(null)}>{t("Cancel", "取消")}</button>
 									<button
 										disabled={!!busy || (!headline.trim() && !plain(summary).trim())}
 										onClick={() => void suggest()}
@@ -364,7 +433,9 @@ export default function BrowserEditor({ scope, identitySignal }: EditorProps) {
 		[identitySignal, closeResume],
 	);
 	useEffect(() => {
-		void loadLocale(zh ? "zh-CN" : "en-US").then(() => setLocale(true));
+		const language = zh ? "zh-CN" : "en-US";
+		document.documentElement.lang = language;
+		void loadLocale(language).then(() => setLocale(true));
 	}, []);
 	useEffect(() => {
 		if (!scope || (!saved && !pending)) return;

@@ -137,6 +137,34 @@ it.each([
 	});
 });
 
+it("limits a voice-only connection to its configured voice operation", async () => {
+	api.aiProviders.list.mockResolvedValue([
+		{
+			...provider,
+			managed: true,
+			provider: "nimi",
+			testStatus: "voice-only",
+			voiceModels: { speech: ["Question reader"], transcription: [] },
+		},
+	]);
+	vi.mocked(confirmOperation).mockResolvedValue(true);
+	await expect(authorizeAiRequest(["ai", "improve"], { line: "Draft" }, consentApi)).rejects.toThrow();
+	await expect(
+		authorizeAiRequest(
+			["career", "voice", "transcribe"],
+			{ providerId: provider.id, model: "Question reader" },
+			consentApi,
+		),
+	).rejects.toThrow();
+	expect(confirmOperation).not.toHaveBeenCalled();
+	const approval = await authorizeAiRequest(
+		["career", "voice", "speak"],
+		{ providerId: provider.id, model: "Question reader", text: "Introduce your project." },
+		consentApi,
+	);
+	expect(JSON.parse(approval?.aiDestination ?? "null").at(-1)).toEqual({ kind: "speech", model: "Question reader" });
+});
+
 it("discloses the task model that receives the data", async () => {
 	vi.mocked(confirmOperation).mockResolvedValue(true);
 	api.aiProviders.list.mockResolvedValue([{ ...provider, fastModel: "fast-model", capableModel: "capable-model" }]);

@@ -53,7 +53,26 @@ function editor() {
 	const scope = {
 		viewKey: "browser",
 		signal: identitySignal,
-		client: { integration, ai: { scenario: { execute } } },
+		client: {
+			integration,
+			ai: { scenario: { execute } },
+			aiConfig: {
+				get: async ({ slotId }: { slotId: string }) => {
+					expect(slotId).toBe("main");
+					return {
+						revision: "4",
+						effectiveSelections: [
+							{
+								capabilityContract: "text.generate",
+								state: "ready",
+								resource: { oneofKind: "local", local: { label: "Writing model", loadoutRef: "selected" } },
+								localLoadoutRevision: "3",
+							},
+						],
+					};
+				},
+			},
+		},
 	} as unknown as NimiAppScope;
 	const view = render(<BrowserEditor scope={scope} identitySignal={identitySignal} />);
 	fireEvent.click(screen.getByRole("button", { name: "Request connection" }));
@@ -109,6 +128,47 @@ it.each(["read removed", "offline", "timeout"])(
 	},
 );
 
+it("keeps the draft but requests fresh consent after the writing model changes", async () => {
+	vi.useFakeTimers();
+	const { execute } = editor();
+	await advance(0);
+	fireEvent.change(screen.getByDisplayValue("Designer"), { target: { value: "Draft" } });
+	fireEvent.click(screen.getByRole("button", { name: "Suggest a summary" }));
+	await advance(0);
+	const changed = (slotId: string) => fireEvent(document, new CustomEvent("nimi:slot-change", { detail: { slotId } }));
+	changed("speech");
+	expect(screen.getByRole("button", { name: "Send to my model" })).toBeTruthy();
+	changed("main");
+	expect(screen.queryByRole("button", { name: "Send to my model" })).toBeNull();
+	expect(screen.getByDisplayValue("Draft")).toBeTruthy();
+	expect(execute).not.toHaveBeenCalled();
+});
+
+it("does not send a confirmed draft to a replacement model during a delayed access check", async () => {
+	vi.useFakeTimers();
+	const { integration, execute, status } = editor();
+	await advance(0);
+	fireEvent.change(screen.getByDisplayValue("Designer"), { target: { value: "Draft" } });
+	fireEvent.click(screen.getByRole("button", { name: "Suggest a summary" }));
+	await advance(0);
+	let finishCheck!: () => void;
+	const gate = new Promise<void>((resolve) => {
+		finishCheck = resolve;
+	});
+	integration.invoke.mockImplementationOnce(async () => {
+		await gate;
+		return { status: "completed", callId: "deferred", resultJson: JSON.stringify(status) };
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Send to my model" }));
+	await advance(0);
+	fireEvent(document, new CustomEvent("nimi:slot-change", { detail: { slotId: "main" } }));
+	finishCheck();
+	await advance(0);
+	expect(execute).not.toHaveBeenCalled();
+	expect(screen.getByDisplayValue("Draft")).toBeTruthy();
+	expect(screen.queryByRole("button", { name: "Send to my model" })).toBeNull();
+});
+
 it.each(["active", "ended", "offline"])("rechecks access when a delayed suggestion arrives (%s)", async (state) => {
 	vi.useFakeTimers();
 	const { execute, status, target } = editor();
@@ -123,9 +183,16 @@ it.each(["active", "ended", "offline"])("rechecks access when a delayed suggesti
 	});
 	fireEvent.change(screen.getByDisplayValue("Designer"), { target: { value: "Draft" } });
 	fireEvent.click(screen.getByRole("button", { name: "Suggest a summary" }));
+	await advance(0);
 	fireEvent.click(screen.getByRole("button", { name: "Send to my model" }));
 	await advance(0);
 	expect(execute).toHaveBeenCalledTimes(1);
+	expect(execute.mock.calls[0]?.[1].selection).toEqual({
+		slotId: "main",
+		expectedRevision: "4",
+		expectedLocalLoadoutRef: "selected",
+		expectedLocalLoadoutRevision: "3",
+	});
 	if (state === "ended") status.state = "ended";
 	if (state === "offline") target.available = false;
 	finish();

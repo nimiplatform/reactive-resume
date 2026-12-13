@@ -13,7 +13,7 @@ import { DownloadButtons, EditorBarFrame } from "@/features/resume/editor/chrome
 import { useEditorMode } from "@/features/resume/editor/use-editor-mode";
 import { preloadDocumentExport, useResumeExport } from "@/features/resume/export/use-resume-export";
 import { ResumeDownloadMenu } from "@/features/resume/share/download-menu";
-import { ResumeModelSettingsContext } from "@/features/settings/ai/model-settings-context";
+import { DesktopShellInvokeContext } from "@/nimi/desktop-bridge-context";
 import { DesktopDocumentAccess } from "@/nimi/desktop-document-access";
 
 type EditorBarProps = {
@@ -30,7 +30,7 @@ export function EditorBar({ layout, pinnable }: EditorBarProps) {
 	// Download needs a connection.
 	const offline = useResumeStore((state) => state.saveStatus === "offline");
 	const resume = useCurrentResume();
-	const desktop = useContext(ResumeModelSettingsContext);
+	const desktop = useContext(DesktopShellInvokeContext);
 	const { onDownloadPDF, isExporting } = useResumeExport(resume);
 	const [, setMode] = useEditorMode();
 

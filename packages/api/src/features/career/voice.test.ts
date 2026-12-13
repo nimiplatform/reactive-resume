@@ -229,15 +229,23 @@ describe("career voice transcription", () => {
 	});
 });
 
-it("uses an advertised voice for the question and reads the completed audio artifact", async () => {
-	mocks.provider.mockResolvedValue({ ...provider, voiceModels: { speech: ["Read aloud"], transcription: [] } });
-	mocks.voices.mockResolvedValue({
-		kind: "preset-voices",
-		options: [
-			{ voiceId: "english", supportedLangs: ["en"] },
-			{ voiceId: "speaker-two", supportedLangs: ["zh"] },
-		],
+it("requires the captured voice slot before uploading an answer or submitting a question", async () => {
+	mocks.provider.mockResolvedValueOnce({ ...provider, transcribeSelection: undefined });
+	await expect(client.transcribe(input())).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	expect(mocks.uploadArtifact).not.toHaveBeenCalled();
+	mocks.provider.mockResolvedValueOnce({
+		...provider,
+		speechSelection: undefined,
+		voiceModels: { speech: ["Read aloud"], transcription: [] },
 	});
+	await expect(
+		client.speak({ providerId: provider.id, model: "Read aloud", text: "Tell me about your work." }),
+	).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	expect(mocks.submit).not.toHaveBeenCalled();
+});
+
+it("leaves the voice to the selected speech slot and reads the completed audio artifact", async () => {
+	mocks.provider.mockResolvedValue({ ...provider, voiceModels: { speech: ["Read aloud"], transcription: [] } });
 	mocks.observeAudio.mockResolvedValue({
 		ok: true,
 		output: { artifacts: [{ artifactId: "question-audio", mimeType: "audio/mpeg" }] },
@@ -246,10 +254,9 @@ it("uses an advertised voice for the question and reads the completed audio arti
 	await expect(
 		client.speak({ providerId: provider.id, model: "Read aloud", text: "请介绍你的一个项目。" }),
 	).resolves.toEqual({ audio: "AQID", mediaType: "audio/mpeg" });
-	expect(mocks.voices).toHaveBeenCalledWith({ kind: "preset-voices", slotId: "speech" });
-	expect(mocks.submit).toHaveBeenCalledWith(
-		expect.objectContaining({ type: "speech-synthesize", voiceRef: { type: "preset", id: "speaker-two" } }),
-		{ selection: { slotId: "speech", expectedRevision: "1" } },
-	);
+	expect(mocks.voices).not.toHaveBeenCalled();
+	expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({ type: "speech-synthesize", voiceRef: null }), {
+		selection: { slotId: "speech", expectedRevision: "1" },
+	});
 	expect(mocks.readArtifact).toHaveBeenCalledExactlyOnceWith("question-audio");
 });

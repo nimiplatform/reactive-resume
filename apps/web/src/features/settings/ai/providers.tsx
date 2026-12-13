@@ -14,7 +14,7 @@ export function ProvidersSection() {
 				<Trans>Choose text, transcription and speech models for your resume workspace in Nimi.</Trans>
 			</p>
 			{openSettings && (
-				<Button onClick={openSettings}>
+				<Button onClick={() => openSettings()}>
 					<Trans>Open model settings</Trans>
 				</Button>
 			)}

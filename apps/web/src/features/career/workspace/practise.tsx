@@ -9,7 +9,7 @@ import { Trans } from "@lingui/react/macro";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { m } from "motion/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import { AI_VOICE_MODELS } from "@reactive-resume/ai/types";
 import { threePracticeQuestions } from "@reactive-resume/schema/career-practice";
@@ -47,6 +47,7 @@ import { SectionHeading } from "@/components/calm/section-heading";
 import { interviewTypeLabel } from "@/features/applications/components/interview-dialog";
 import { useInvalidateApplications } from "@/features/applications/use-application-actions";
 import { SetUpAi } from "@/features/assistant/provider-setup";
+import { ResumeModelSettingsContext } from "@/features/settings/ai/model-settings-context";
 import { AiProviderLoadState } from "@/features/settings/integrations/ai-provider-load-state";
 import { useHasUsableAiProvider } from "@/features/settings/integrations/hooks/use-has-usable-ai-provider";
 import { toastError } from "@/libs/error-message";
@@ -1126,7 +1127,9 @@ type VoiceChoice = { providerId: string; label: string; model: string; models: r
  */
 function useVoiceSettings() {
 	const providerState = useHasUsableAiProvider();
-	const { usableProviders } = providerState;
+	const usableProviders = __NIMI_RESUME__
+		? providerState.providers.filter((provider) => provider.managed && provider.enabled)
+		: providerState.usableProviders;
 	const capable = (kind: VoiceKind) =>
 		usableProviders.filter(
 			(provider) => ((provider.voiceModels ?? AI_VOICE_MODELS[provider.provider])?.[kind].length ?? 0) > 0,
@@ -1185,19 +1188,11 @@ type VoiceSettingsPanelProps = { voice: VoiceSettings; audio: Audio | null; disa
 function VoiceSettingsPanel({ voice, audio, disabled }: VoiceSettingsPanelProps) {
 	const id = useId();
 	const { settings, update, transcribers, readers } = voice;
+	const openModels = useContext(ResumeModelSettingsContext);
 	const browserTranscribes = settings.transcribe.providerId === BROWSER;
 	if (voice.providerState.isUnavailable) return null;
-	if (__NIMI_RESUME__ && !transcribers.length && !readers.length)
-		return (
-			<p>
-				<Trans>
-					Use the Nimi button at the edge of the window to choose a voice for questions or a transcription model for
-					answers.
-				</Trans>
-			</p>
-		);
 	// Nothing to choose: no connection offers speech, so the browser does both. Two quiet lines say so (N7).
-	if (transcribers.length === 0 && readers.length === 0)
+	if (!__NIMI_RESUME__ && transcribers.length === 0 && readers.length === 0)
 		return (
 			<ul className="grid">
 				{[
@@ -1222,6 +1217,7 @@ function VoiceSettingsPanel({ voice, audio, disabled }: VoiceSettingsPanelProps)
 							id={`${id}-transcribe`}
 							label={t`Transcribe answers with`}
 							choice={settings.transcribe}
+							configure={openModels ? () => openModels("transcribe") : undefined}
 							connections={transcribers}
 							browser={!__NIMI_RESUME__ && canDictate()}
 							disabled={disabled}
@@ -1231,6 +1227,7 @@ function VoiceSettingsPanel({ voice, audio, disabled }: VoiceSettingsPanelProps)
 							id={`${id}-speak`}
 							label={t`Read questions with`}
 							choice={settings.speak}
+							configure={openModels ? () => openModels("speech") : undefined}
 							connections={readers}
 							browser={!__NIMI_RESUME__ && canSpeakAloud()}
 							disabled={false}
@@ -1282,6 +1279,7 @@ function VoiceSettingsPanel({ voice, audio, disabled }: VoiceSettingsPanelProps)
 }
 
 type VoiceSelectProps = {
+	configure?: (() => void) | undefined;
 	id: string;
 	label: string;
 	choice: VoiceChoice;
@@ -1293,12 +1291,24 @@ type VoiceSelectProps = {
 };
 
 /** A connection (or the browser) for one kind of speech, and its model when the connection offers several. */
-function VoiceSelect({ id, label, choice, connections, browser, disabled, onChange }: VoiceSelectProps) {
+function VoiceSelect({ id, label, choice, connections, browser, disabled, onChange, configure }: VoiceSelectProps) {
 	if (__NIMI_RESUME__) {
 		return (
 			<div className="grid gap-1.5">
 				<span className="text-sm font-medium">{label}</span>
-				<span className="text-sm text-ink-3">{choice.model || choice.label}</span>
+				{configure ? (
+					<button
+						type="button"
+						aria-label={label}
+						className="w-fit text-sm underline"
+						disabled={disabled}
+						onClick={configure}
+					>
+						{choice.model || choice.label}
+					</button>
+				) : (
+					<span className="text-sm text-ink-3">{choice.model || choice.label}</span>
+				)}
 			</div>
 		);
 	}

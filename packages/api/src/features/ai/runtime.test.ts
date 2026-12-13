@@ -4,10 +4,15 @@ import { testResumeRuntime } from "../../test-nimi-runtime";
 import { resumeRuntime, resumeTextSelection, withResumeRuntime } from "./runtime";
 
 describe("Nimi resume model selection", () => {
-	it("binds consent to the selected record even when both records have the same model label and revision", async () => {
+	it("does not trust a response for a different slot", async () => {
+		const test = testResumeRuntime();
+		test.record.slotId = "unexpected";
+		await expect(test.run(resumeTextSelection)).rejects.toMatchObject({ code: "CONFLICT" });
+	});
+	it("binds consent to the selected loadout even when the model label and revision match", async () => {
 		const first = testResumeRuntime();
 		const second = testResumeRuntime();
-		second.record.slotId = "another-slot";
+		second.state.loadoutRef = "another-loadout";
 		const [a, b] = await Promise.all([first.run(resumeTextSelection), second.run(resumeTextSelection)]);
 		expect(a?.label).toBe("Fixture model");
 		expect(b?.label).toBe(a?.label);

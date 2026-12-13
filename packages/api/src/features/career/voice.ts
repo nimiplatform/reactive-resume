@@ -46,7 +46,7 @@ function transcribeUploadMimeType(mimeType: string): CanonicalTranscribeUploadMi
 
 const procedure = protectedProcedure.use(aiVoiceRateLimit);
 
-/** The connection for one voice job, refused unless it offers that model (see `AI_VOICE_MODELS`). */
+/** Authorize the same named slot and revision that the person approved. */
 async function voiceConnection(
 	userId: string,
 	id: string,
@@ -55,7 +55,8 @@ async function voiceConnection(
 	check?: AiUsage["check"],
 ) {
 	const provider = await aiProvidersService.getRunnableById({ userId, id, voice: { kind, model } });
-	if (provider.id !== id || !provider.voiceModels[kind].includes(model))
+	const selection = kind === "transcription" ? provider.transcribeSelection : provider.speechSelection;
+	if (!selection || provider.id !== id || !provider.voiceModels[kind].includes(model))
 		throw new ORPCError("BAD_REQUEST", {
 			message:
 				kind === "transcription"
@@ -63,7 +64,7 @@ async function voiceConnection(
 					: "Choose a connection that can read text aloud.",
 		});
 	const usage = createAiUsage(userId, kind, provider, check);
-	return { usage, captured: provider };
+	return { usage, captured: provider, selection };
 }
 
 export const careerVoiceRouter = {
@@ -147,7 +148,6 @@ export const careerVoiceRouter = {
 					signal: lifetime,
 				});
 				lifetime.throwIfAborted();
-				const transcribeSelection = connection.captured.transcribeSelection;
 				const submitted = await scope.ai.scenarioJobs.submit(
 					{
 						type: "speech-transcribe",
@@ -157,7 +157,7 @@ export const careerVoiceRouter = {
 						responseFormat: "",
 						inputs: [{ role: "source", mediaKind: "audio", ref: { artifactId: uploaded.artifactId } }],
 					},
-					...(transcribeSelection ? [{ selection: transcribeSelection }] : []),
+					{ selection: connection.selection },
 				);
 				const result = await observeRuntimeSpeechTranscribe({
 					runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.ai) },
@@ -249,18 +249,7 @@ export const careerVoiceRouter = {
 			try {
 				const scope = resumeRuntime();
 				const lifetime = AbortSignal.any([scope.signal, AbortSignal.timeout(30_000), ...(signal ? [signal] : [])]);
-				const speechSelection = connection.captured.speechSelection;
-				const catalog = await scope.aiConfig.listOptions({
-					kind: "preset-voices",
-					...(speechSelection?.slotId ? { slotId: speechSelection.slotId } : {}),
-				});
-				lifetime.throwIfAborted();
-				if (catalog.kind !== "preset-voices")
-					throw new ORPCError("BAD_GATEWAY", { message: "Nimi returned an unexpected voice catalog." });
-				const language = context.locale.split("-")[0];
-				const voice =
-					catalog.options.find((option) => option.supportedLangs.some((tag) => tag.split("-")[0] === language)) ??
-					catalog.options[0];
+				// A question has no per-speaker override. Respect the voice selected for the speech slot.
 				await recordInferenceAttempt(connection.usage, "nimi", input.model, lifetime);
 				const submitted = await scope.ai.scenarioJobs.submit(
 					{
@@ -269,11 +258,11 @@ export const careerVoiceRouter = {
 						language: "",
 						audioFormat: "",
 						emotion: "",
-						voiceRef: voice ? { type: "preset", id: voice.voiceId } : null,
+						voiceRef: null,
 						timingMode: "none",
 						voiceRenderHints: null,
 					},
-					...(speechSelection ? [{ selection: speechSelection }] : []),
+					{ selection: connection.selection },
 				);
 				stage = "finish reading this question";
 				const result = await observeRuntimeSpeechSynthesize({

@@ -64,11 +64,16 @@ export async function authorizeAiRequest(
 		let id: unknown = fields.aiProviderId ?? fields.providerId ?? (test ? fields.id : undefined) ?? approvedId;
 		if (chat && typeof fields.threadId === "string")
 			id = (await api.agent.threads.get({ id: fields.threadId }, options)).thread.aiProviderId;
-		const usable = providers.filter((p) => isUsableAiProvider(p));
-		return (
-			providers.find((p) => p.managed) ??
-			(id ? providers.find((p) => p.id === id && (test || usable.includes(p))) : usable[0])
-		);
+		const managed = providers.find((provider) => provider.managed);
+		if (managed) {
+			const ready = voice
+				? managed.enabled && managed.voiceModels?.[voice.kind].includes(voice.model)
+				: isUsableAiProvider(managed);
+			return ready ? managed : undefined;
+		}
+		return id
+			? providers.find((provider) => provider.id === id && (test || isUsableAiProvider(provider)))
+			: providers.find(isUsableAiProvider);
 	};
 	const accountId = (await api.auth.getProfile({}, options)).id;
 	const result = dialogs.then(async () => {

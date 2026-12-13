@@ -4,7 +4,7 @@ import { withResumeRuntime } from "./features/ai/runtime";
 /** Business tests can script model output independently of a real PC configuration. */
 export function testResumeRuntime() {
 	const controller = new AbortController();
-	const state = { available: true, label: "Fixture model" };
+	const state = { available: true, label: "Fixture model", loadoutRef: "test-loadout" };
 	const record = { slotId: "main", revision: "1" };
 	const unused = (): Promise<never> => {
 		return Promise.reject(new Error("Unexpected Runtime operation in this test."));
@@ -30,11 +30,12 @@ export function testResumeRuntime() {
 					{
 						capabilityContract: "text.generate",
 						state: "ready",
+						localLoadoutRevision: "1",
 						reasons: [],
 						resource: {
 							oneofKind: "local",
 							local: {
-								loadoutRef: "test-loadout",
+								loadoutRef: state.loadoutRef,
 								label: state.label,
 								capabilityContract: "text.generate",
 								implementation: { implementationId: "fixture", driverId: "fixture", driverDialect: "fixture" },

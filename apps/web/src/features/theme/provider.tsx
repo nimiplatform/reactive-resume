@@ -27,6 +27,7 @@ const systemPrefersDark = () => window.matchMedia(systemDarkQuery).matches;
 function applyThemeClass(theme: ResolvedTheme) {
 	const root = document.documentElement;
 	const isDark = theme === "dark";
+	root.dataset.nimiScheme = theme;
 	if (root.classList.contains("dark") === isDark) return;
 
 	const style = document.createElement("style");
