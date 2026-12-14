@@ -1,4 +1,4 @@
-import { fork, spawn } from "node:child_process";
+import { execFileSync, fork, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,6 +6,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+// The PDF export tests use Poppler to check both text and page geometry.
+if (process.env.GITHUB_ACTIONS === "true" && spawnSync("pdftotext", ["-v"]).error?.code === "ENOENT") {
+	if (process.platform === "win32") {
+		execFileSync("choco", ["install", "poppler", "--version=26.9.0", "--yes", "--no-progress"], { stdio: "inherit" });
+	} else if (process.platform === "darwin") {
+		execFileSync("brew", ["install", "poppler"], { stdio: "inherit" });
+	}
+	execFileSync("pdftotext", ["-v"], { stdio: "inherit" });
+}
+
 function runSuite(adminUrl) {
 	const tests = process.argv.slice(2);
 	const child = spawn(

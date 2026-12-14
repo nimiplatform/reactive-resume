@@ -1,4 +1,4 @@
-# Reactive Resume 6.1.2 for Nimi
+# Reactive Resume 6.1.3 for Nimi
 
 Create a resume from a template, tailor a copy for a job and download a PDF. Sign in to Reactive Resume to open your workspace. Choose models for writing, transcription and speech in Nimi Center.
 
