@@ -1,5 +1,6 @@
 import { execFileSync, fork, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { globSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,13 +8,23 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 // The PDF export tests use Poppler to check both text and page geometry.
-if (process.env.GITHUB_ACTIONS === "true" && spawnSync("pdftotext", ["-v"]).error?.code === "ENOENT") {
+function hasPoppler() {
+	const result = spawnSync("pdftotext", ["-v"], { encoding: "utf8" });
+	return result.status === 0 && /poppler/i.test(result.stderr + result.stdout);
+}
+
+if (process.env.GITHUB_ACTIONS === "true" && !hasPoppler()) {
 	if (process.platform === "win32") {
 		execFileSync("choco", ["install", "poppler", "--version=26.9.0", "--yes", "--no-progress"], { stdio: "inherit" });
+		// GitHub Windows images also ship Xpdf's pdftotext, which lacks Poppler's -bbox.
+		const tools = path.join(process.env.ChocolateyInstall, "lib", "poppler", "tools");
+		const [binary] = globSync("**/pdftotext.exe", { cwd: tools });
+		if (!binary) throw new Error("Poppler installation did not contain pdftotext.exe");
+		process.env.PATH = path.join(tools, path.dirname(binary)) + path.delimiter + process.env.PATH;
 	} else if (process.platform === "darwin") {
 		execFileSync("brew", ["install", "poppler"], { stdio: "inherit" });
 	}
-	execFileSync("pdftotext", ["-v"], { stdio: "inherit" });
+	if (!hasPoppler()) throw new Error("PDF export tests require Poppler's pdftotext");
 }
 
 function runSuite(adminUrl) {
