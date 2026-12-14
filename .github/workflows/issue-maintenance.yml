@@ -3,8 +3,6 @@ name: Issue maintenance
 on:
   issues:
     types: [opened]
-  schedule:
-    - cron: "23 4 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -48,7 +46,7 @@ jobs:
 
   cleanup:
     name: Maintain inactive needs-info issues
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     permissions:
       issues: write
     runs-on: ${{ vars.USE_BLACKSMITH == 'true' && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-latest' }}

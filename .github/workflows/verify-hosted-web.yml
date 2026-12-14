@@ -1,14 +1,20 @@
 name: Verify hosted Web candidate
 
 on:
+  workflow_dispatch:
   push:
     branches: [nimi]
 
 permissions:
   contents: read
 
+concurrency:
+  group: verify-web-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   windows:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -33,6 +39,9 @@ jobs:
           fi
   web:
     needs: windows
+    if: >-
+      !cancelled() && (needs.windows.result == 'success' ||
+        (github.event_name == 'push' && needs.windows.result == 'skipped'))
     runs-on: ubuntu-latest
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
@@ -58,10 +67,12 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - run: corepack enable && pnpm install --frozen-lockfile
+      - run: pnpm exec nimi-app check --production
       - run: pnpm exec turbo run typecheck --concurrency=1
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: pnpm run test:app
       - name: Check the archive before tagging
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
           export NIMI_WEB_VERSION="$(node -p "require('./package.json').version")"
