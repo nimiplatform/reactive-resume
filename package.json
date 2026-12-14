@@ -74,7 +74,7 @@
 		"dev:shell": "nimi-app dev",
 		"dev:electron": "nimi-app dev --shell electron",
 		"sync": "nimi-app sync",
-		"test:app": "node scripts/test-app.mjs",
+		"test:app": "node scripts/test-app.mjs test -- --maxWorkers=1",
 		"typecheck:electron": "tsc -p tsconfig.electron.json"
 	},
 	"devDependencies": {

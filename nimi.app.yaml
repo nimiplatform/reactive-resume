@@ -101,7 +101,7 @@ safety_profile:
   high_impact_decision_uses: []
 metadata:
   icon: apps/web/public/pwa-512x512.png
-  release_notes: README.md
+  release_notes: NIMI_RELEASE_NOTES.md
   author: Amruth Pillai and the Reactive Resume contributors
   homepage_url: https://github.com/nimiplatform/reactive-resume
   support_url: https://github.com/nimiplatform/reactive-resume/issues
