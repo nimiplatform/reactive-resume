@@ -8,7 +8,31 @@ permissions:
   contents: read
 
 jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: ">=24.24.0 <25.0.0"
+          check-latest: true
+          package-manager-cache: false
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: pnpm exec nimi-app build --target windows-x86_64 --production
+      - name: Check for generated source changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          changes="$(git status --porcelain)"
+          if [[ -n "$changes" ]]; then
+            printf '%s\n' "$changes"
+            git diff --stat
+            exit 1
+          fi
   web:
+    needs: windows
     runs-on: ubuntu-latest
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
