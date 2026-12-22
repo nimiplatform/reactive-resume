@@ -36,6 +36,20 @@ async function withAdmin(callback) {
 	}
 }
 
+function pnpmInvocation(args) {
+	const execPath = process.env.npm_execpath;
+	if (!execPath) {
+		return process.platform === "win32"
+			? { command: process.env.ComSpec || "cmd.exe", args: ["/d", "/s", "/c", "pnpm.cmd", ...args] }
+			: { command: "pnpm", args };
+	}
+	if (/\.[cm]?js$/i.test(execPath)) return { command: process.execPath, args: [execPath, ...args] };
+	if (/\.(?:cmd|bat)$/i.test(execPath)) {
+		return { command: process.env.ComSpec || "cmd.exe", args: ["/d", "/s", "/c", execPath, ...args] };
+	}
+	return { command: execPath, args };
+}
+
 // Creates any missing database, then applies pending migrations to each one through Drizzle Kit, like `pnpm db:migrate`.
 export async function ensureDatabases(names) {
 	await withAdmin(async (admin) => {
@@ -47,21 +61,12 @@ export async function ensureDatabases(names) {
 	for (const name of names) {
 		console.error(`\nMigrating ${name}…`);
 		// Drizzle Kit's progress goes to stderr, so `env` and `exec` keep stdout for the caller.
-		execFileSync(
-			process.env.npm_execpath ? process.execPath : "pnpm",
-			[
-				...(process.env.npm_execpath ? [process.env.npm_execpath] : []),
-				"--silent",
-				"--filter",
-				"@reactive-resume/db",
-				"db:migrate",
-			],
-			{
-				cwd: root,
-				env: { ...process.env, DATABASE_URL: databaseUrl(name) },
-				stdio: ["ignore", 2, 2],
-			},
-		);
+		const migrate = pnpmInvocation(["--silent", "--filter", "@reactive-resume/db", "db:migrate"]);
+		execFileSync(migrate.command, migrate.args, {
+			cwd: root,
+			env: { ...process.env, DATABASE_URL: databaseUrl(name) },
+			stdio: ["ignore", 2, 2],
+		});
 	}
 }
 
@@ -103,15 +108,11 @@ async function main([command, ...rest]) {
 			if (!program) break;
 			// Always migrate: a checkout that pulled new migrations would otherwise test against a stale schema.
 			await ensureDatabases(unitDatabases);
-			const withPnpm = program === "pnpm" && process.env.npm_execpath;
-			const result = spawnSync(
-				withPnpm ? process.execPath : program,
-				withPnpm ? [process.env.npm_execpath, ...args] : args,
-				{
-					stdio: "inherit",
-					env: { ...process.env, ...unitEnv },
-				},
-			);
+			const invocation = program === "pnpm" ? pnpmInvocation(args) : { command: program, args };
+			const result = spawnSync(invocation.command, invocation.args, {
+				stdio: "inherit",
+				env: { ...process.env, ...unitEnv },
+			});
 			if (result.error) throw result.error;
 			return result.status ?? 1;
 		}

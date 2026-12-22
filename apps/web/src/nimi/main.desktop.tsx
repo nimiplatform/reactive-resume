@@ -9,11 +9,12 @@ if (
 	const script = document.createElement("script");
 	script.id = "nimi-shell-bootstrap";
 	script.type = "application/json";
-	script.textContent = JSON.stringify(__NIMI_APP_SHELL_BOOTSTRAP__);
+	script.textContent = JSON.stringify({ ...__NIMI_APP_SHELL_BOOTSTRAP__, accessMode: "auth-required" });
 	(document.head ?? document.documentElement).appendChild(script);
 }
 
 const shell = ensureNimiShellMounted(document);
+shell?.setAttribute("access-mode", "auth-required");
 const unlistenMenu = listenShell("nimi.chrome.command", (event) => {
 	const payload = event.payload as { commandId?: string } | undefined;
 	if (payload?.commandId === "app.nimi-account") shell?.openCenter({ section: "account" });

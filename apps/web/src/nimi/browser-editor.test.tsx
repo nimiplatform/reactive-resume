@@ -1,4 +1,4 @@
-import type { NimiAppScope } from "@nimiplatform/app-shell";
+import type { NimiAppScope, NimiShellElement } from "@nimiplatform/app-shell";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 // @vitest-environment happy-dom
@@ -6,15 +6,28 @@ import { i18n } from "@lingui/core";
 import BrowserEditor from "./browser-editor";
 import { clearBusinessBinding, documentGrantKey } from "./business-binding";
 
+const createResumePdfBlobMock = vi.fn(async (_data?: unknown) => new Blob());
+const previewPropsSpy = vi.fn();
+
 vi.mock("../libs/locale", () => ({ loadLocale: async () => {} }));
-vi.mock("../features/resume/export/pdf-document", () => ({ createResumePdfBlob: async () => new Blob() }));
-vi.mock("../features/resume/preview/preview.browser", () => ({ ResumePreviewClient: () => null }));
+vi.mock("../features/resume/export/pdf-document", () => ({
+	createResumePdfBlob: (data: unknown) => createResumePdfBlobMock(data),
+}));
+vi.mock("../features/resume/preview/preview.browser", () => ({
+	ResumePreviewClient: (props: unknown) => {
+		previewPropsSpy(props);
+		return null;
+	},
+}));
 vi.mock("../components/input/rich-text-extensions", () => ({ richTextExtensions: [] }));
 vi.mock("@tiptap/react", () => ({ useEditor: () => null, EditorContent: () => null }));
 
 afterEach(() => {
 	cleanup();
 	clearBusinessBinding();
+	createResumePdfBlobMock.mockClear();
+	previewPropsSpy.mockClear();
+	document.querySelectorAll("nimi-shell").forEach((el) => el.remove());
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
@@ -297,4 +310,101 @@ it("hides a disconnected editor until its grant is verified and reports an ended
 	await waitFor(() => expect(sessionStorage.getItem(documentGrantKey)).toBeNull());
 	expect(screen.getByText(/Access ended/)).toBeTruthy();
 	expect(screen.queryByDisplayValue("Draft")).toBeNull();
+});
+
+it("lets guests edit the sample resume, update live preview style fidelity, and export PDF with zero Nimi banners", async () => {
+	i18n.loadAndActivate({ locale: "en-US", messages: {} });
+	const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+	render(<BrowserEditor scope={null} identitySignal={null} viewKey={null} />);
+
+	const headline = screen.getByDisplayValue("Game Developer | Unity & Unreal Engine Specialist");
+	const role = screen.getByDisplayValue("Senior Game Developer");
+	const company = screen.getByDisplayValue("Cascade Studios");
+	expect(screen.queryAllByRole("status")).toHaveLength(0);
+
+	fireEvent.change(headline, { target: { value: "Principal Gameplay Engineer" } });
+	fireEvent.change(role, { target: { value: "Lead Gameplay Engineer" } });
+	fireEvent.change(company, { target: { value: "Northwind Interactive" } });
+
+	await waitFor(() => {
+		const latest = previewPropsSpy.mock.calls.at(-1)?.[0] as
+			| {
+					data: {
+						basics: { headline: string };
+						sections: { experience: { items: Array<{ position: string; company: string }> } };
+						metadata: { template: string };
+					};
+			  }
+			| undefined;
+		expect(latest?.data.basics.headline).toBe("Principal Gameplay Engineer");
+		expect(latest?.data.sections.experience.items[0]?.position).toBe("Lead Gameplay Engineer");
+		expect(latest?.data.sections.experience.items[0]?.company).toBe("Northwind Interactive");
+		expect(latest?.data.metadata.template).toBe("azurill");
+	});
+
+	await act(async () => {
+		fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+	});
+	expect(createResumePdfBlobMock).toHaveBeenCalledTimes(1);
+	expect(click).toHaveBeenCalledTimes(1);
+});
+
+it("gates guest Save on PC, Request connection, and AI rewrite on Nimi connection without auto-uploading sample edits", async () => {
+	i18n.loadAndActivate({ locale: "en-US", messages: {} });
+	const requireRuntime = vi.fn<NimiShellElement["requireRuntime"]>(() => ({
+		ok: false as const,
+		reason: "signed-out" as const,
+		reasonCode: "NIMI_CONNECTION_REQUIRED" as const,
+		prompted: true,
+	}));
+	const fakeShell = document.createElement("nimi-shell") as unknown as HTMLElement & {
+		ready: boolean;
+		requireRuntime: NimiShellElement["requireRuntime"];
+	};
+	fakeShell.ready = true;
+	fakeShell.requireRuntime = requireRuntime;
+	document.body.appendChild(fakeShell);
+
+	const view = render(<BrowserEditor scope={null} identitySignal={null} viewKey={null} />);
+	const headline = screen.getByDisplayValue("Game Developer | Unity & Unreal Engine Specialist");
+	fireEvent.change(headline, { target: { value: "Guest local edit" } });
+
+	await act(async () => {
+		fireEvent.click(screen.getByRole("button", { name: "Save on PC" }));
+	});
+	expect(requireRuntime).toHaveBeenLastCalledWith(expect.objectContaining({ action: "storage" }));
+	expect(screen.getByDisplayValue("Guest local edit")).toBeTruthy();
+	expect(screen.queryAllByRole("status")).toHaveLength(0);
+
+	await act(async () => {
+		fireEvent.click(screen.getByRole("button", { name: "Suggest a summary" }));
+	});
+	expect(requireRuntime).toHaveBeenLastCalledWith(expect.objectContaining({ action: "ai", slotId: "main" }));
+	expect(screen.getByDisplayValue("Guest local edit")).toBeTruthy();
+	expect(screen.queryAllByRole("status")).toHaveLength(0);
+
+	await act(async () => {
+		fireEvent.click(screen.getByRole("button", { name: "Request connection" }));
+	});
+	expect(requireRuntime).toHaveBeenLastCalledWith(expect.objectContaining({ action: "storage" }));
+	expect(screen.getByDisplayValue("Guest local edit")).toBeTruthy();
+
+	const invoke = vi.fn();
+	const connectedScope = {
+		viewKey: "acct-1",
+		signal: new AbortController().signal,
+		client: { integration: { invoke, listCatalog: vi.fn() } },
+	} as unknown as NimiAppScope;
+	fakeShell.requireRuntime = vi.fn<NimiShellElement["requireRuntime"]>(() => ({
+		ok: true as const,
+		scope: connectedScope,
+	}));
+	view.rerender(<BrowserEditor scope={connectedScope} identitySignal={connectedScope.signal} viewKey="acct-1" />);
+
+	await act(async () => {
+		fireEvent.click(screen.getByRole("button", { name: "Save on PC" }));
+	});
+	expect(invoke).not.toHaveBeenCalled();
+	expect(screen.getByDisplayValue("Guest local edit")).toBeTruthy();
+	expect(screen.getByRole("status").textContent).toMatch(/not uploaded automatically/i);
 });

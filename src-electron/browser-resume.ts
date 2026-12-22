@@ -50,7 +50,7 @@ const operations = [
 		}),
 		outputSchemaJson: documentOutput,
 	},
-].map((op) => ({ ...op, supportsCancel: false, retryPolicy: "none" }));
+].map((op) => ({ ...op, supportsCancel: false, retryPolicy: "none" }) as const);
 
 export class BrowserResume {
 	error = "";

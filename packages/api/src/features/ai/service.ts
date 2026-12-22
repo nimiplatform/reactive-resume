@@ -13,6 +13,7 @@ import {
 import { buildAiExtractionTemplate } from "@reactive-resume/ai/resume/extraction-template";
 import { sanitizeAndParseResumeJson } from "@reactive-resume/ai/resume/sanitize";
 import { aiProviderSchema } from "@reactive-resume/ai/types";
+import { env } from "@reactive-resume/env/server";
 import { extractDocxText } from "@reactive-resume/import/docx-text";
 import { withLinkTargets } from "@reactive-resume/import/review";
 import { aiDeadline } from "./generate-json";
@@ -61,11 +62,16 @@ type GetModelInput = {
 
 const MAX_AI_FILE_BYTES = 10 * 1024 * 1024; // 10MB
 const MAX_AI_FILE_BASE64_CHARS = Math.ceil((MAX_AI_FILE_BYTES * 4) / 3) + 4;
-export function getModel(input: GetModelInput) {
-	return resumeLanguageModel((signal, model) => recordInferenceAttempt(input.usage, "nimi", model, signal));
+export function getModel(input: GetModelInput, toolTimeoutMs?: number) {
+	return resumeLanguageModel(
+		(signal, model) => recordInferenceAttempt(input.usage, "nimi", model, signal),
+		toolTimeoutMs,
+	);
 }
 
-export const getAgentModel = getModel;
+export function getAgentModel(input: GetModelInput) {
+	return getModel(input, env.AI_AGENT_STEP_TIMEOUT_MS);
+}
 
 const aiCredentialsSchema = z.object({
 	provider: aiProviderSchema,

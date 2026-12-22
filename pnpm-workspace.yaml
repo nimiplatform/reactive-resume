@@ -83,12 +83,6 @@ overrides:
   # Keep Better Auth and its plugins on one core peer graph after infra's utils update.
   "@better-auth/utils": 0.5.1
   "@modelcontextprotocol/client@>=2.0.0 <2.2.0": ^2.2.0
-
-
-
-
-
-
   dompurify@<3.4.17: ^3.4.17
   esbuild@>=0.17.0 <0.28.1: ^0.28.1
   next@<16.3.8: 16.3.8

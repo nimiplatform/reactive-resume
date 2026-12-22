@@ -81,11 +81,18 @@ export async function stageResumeServer(appRoot, stagingRoot) {
 	}
 	const pnpm = process.env.npm_execpath;
 	if (!pnpm) throw new Error("Run the Electron build with pnpm.");
-	execFileSync(process.execPath, [pnpm, "install", "--frozen-lockfile", "--prod"], {
-		cwd: install,
-		stdio: "inherit",
-		windowsHide: true,
-	});
+	const pnpmArgs = ["install", "--frozen-lockfile", "--prod"];
+	const isJsEntry = /\.[cm]?js$/i.test(pnpm);
+	const isCmdEntry = /\.(?:cmd|bat)$/i.test(pnpm);
+	execFileSync(
+		isJsEntry ? process.execPath : isCmdEntry ? process.env.ComSpec || "cmd.exe" : pnpm,
+		isJsEntry ? [pnpm, ...pnpmArgs] : isCmdEntry ? ["/d", "/s", "/c", pnpm, ...pnpmArgs] : pnpmArgs,
+		{
+			cwd: install,
+			stdio: "inherit",
+			windowsHide: true,
+		},
+	);
 	const dependencies = path.join(install, "node_modules");
 	await rename(dependencies, path.join(server, "node_modules"));
 	for (const folder of ["prompts", "wasm"]) {

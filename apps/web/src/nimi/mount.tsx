@@ -4,13 +4,23 @@ import {
 	waitForNimiShell,
 	type NimiAppScope,
 	type NimiAppSessionSnapshot,
+	type NimiScopeChangeReason,
 	type NimiShellElement,
+	type NimiShellEvents,
 } from "@nimiplatform/app-shell";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { aiActionLabel } from "../features/ai/usage";
 import { ResumeModelSettingsContext, type ResumeModelSlot } from "../features/settings/ai/model-settings-context";
-import { observeShellSignOut } from "./business-binding";
+import {
+	clearBusinessBinding,
+	hasBusinessBinding,
+	isRevokedSnapshot,
+	observeShellSignOut,
+	resolveSnapshotScope,
+	resolveStableViewKey,
+	syncBusinessViewKey,
+} from "./business-binding";
 import { DesktopShellInvokeContext, type DesktopShellInvoke } from "./desktop-bridge-context";
 import "./styles.css";
 
@@ -77,55 +87,159 @@ const Product = lazy(async () => {
 
 const zh = navigator.language.toLowerCase().startsWith("zh");
 
+function isExplicitSignOut(snapshot: NimiAppSessionSnapshot | null): boolean {
+	return snapshot?.runtime.status === "disconnected" && snapshot.runtime.reason === "signed-out";
+}
+
+type NimiShellViewState = {
+	shell: NimiShellElement | null;
+	snapshot: NimiAppSessionSnapshot | null;
+	scope: NimiAppScope | null;
+	viewKey: string | null;
+	retained: boolean;
+	reason: NimiScopeChangeReason | null;
+	revoked: boolean;
+	sessionEpoch: number;
+};
+
 function useNimiShellState(carrier: "desktop" | "web") {
-	const [state, setState] = useState<{
-		shell: NimiShellElement | null;
-		snapshot: NimiAppSessionSnapshot | null;
-		scope: NimiAppScope | null;
-		viewKey: string | null;
-	}>(() => {
+	const [state, setState] = useState<NimiShellViewState>(() => {
 		const shell = getNimiShell();
 		const snapshot = shell?.snapshot ?? null;
-		const scope = shell?.scope ?? null;
-		const viewKey =
-			snapshot?.webView?.viewKey ??
-			(snapshot?.runtime.status === "connected" ? snapshot.runtime.scope.viewKey : (scope?.viewKey ?? null));
-		return { shell, snapshot, scope, viewKey };
+		const scope = snapshot ? resolveSnapshotScope(snapshot) : (shell?.scope ?? null);
+		const revoked = isRevokedSnapshot(snapshot);
+		const viewKey = revoked ? null : resolveStableViewKey(undefined, snapshot, scope);
+		return {
+			shell,
+			snapshot,
+			scope: revoked ? null : scope,
+			viewKey,
+			retained: revoked ? false : Boolean(snapshot?.webView),
+			reason: revoked ? "revoked" : null,
+			revoked,
+			sessionEpoch: 0,
+		};
 	});
 
 	useEffect(() => {
 		const controller = new AbortController();
 		let attached: NimiShellElement | null = null;
 		let unobserveSignOut: (() => void) | null = null;
+		let lastPrivateViewKey: string | null = null;
+		let hadPrivateSession = false;
+		let previousIdentityStatus: NimiAppSessionSnapshot["identity"]["status"] | null = null;
 
-		const sync = (shell: NimiShellElement, explicitViewKey?: string | null) => {
-			const snapshot = shell.snapshot;
-			const scope = shell.scope;
-			const viewKey =
-				explicitViewKey ??
-				snapshot.webView?.viewKey ??
-				(snapshot.runtime.status === "connected" ? snapshot.runtime.scope.viewKey : (scope?.viewKey ?? null));
-			setState({ shell, snapshot, scope, viewKey });
-		};
-		const onStateChange = () => {
-			if (attached) sync(attached);
-		};
-		const onScopeChange = (
-			event: CustomEvent<{ readonly scope: NimiAppScope | null; readonly viewKey: string | null }>,
+		const syncFromSnapshot = (
+			shell: NimiShellElement,
+			detail?: {
+				readonly scope: NimiAppScope | null;
+				readonly viewKey: string | null;
+				readonly retained: boolean;
+				readonly reason: NimiScopeChangeReason;
+			},
+			eventSnapshot?: NimiAppSessionSnapshot,
 		) => {
-			if (attached) sync(attached, event.detail?.viewKey);
+			const snapshot = eventSnapshot ?? shell.snapshot;
+			const scope = detail ? detail.scope : resolveSnapshotScope(snapshot);
+			const viewKey = resolveStableViewKey(detail?.viewKey, snapshot, scope);
+
+			// Check pendingRevocation and all 6 @nimiplatform/app-shell@0.27.0 revocation reason codes FIRST.
+			const revokedNow = detail?.reason === "revoked" || isRevokedSnapshot(snapshot);
+			const explicitSignOut = !revokedNow && (detail?.reason === "signed-out" || isExplicitSignOut(snapshot));
+			const crossAccount = !revokedNow && Boolean(lastPrivateViewKey && viewKey && lastPrivateViewKey !== viewKey);
+			const hadPrivate =
+				hadPrivateSession || lastPrivateViewKey !== null || (carrier === "web" && hasBusinessBinding());
+			const privateEnded =
+				revokedNow ||
+				explicitSignOut ||
+				(detail !== undefined && !detail.retained && detail.reason === "session-changed") ||
+				(snapshot.identity.status === "signed-out" && hadPrivate);
+			const shouldResetPrivate = crossAccount || (privateEnded && hadPrivate);
+
+			if (revokedNow || privateEnded) {
+				if (carrier === "web") clearBusinessBinding();
+				lastPrivateViewKey = null;
+				hadPrivateSession = false;
+			} else {
+				if (crossAccount && carrier === "web") clearBusinessBinding();
+				if (viewKey) {
+					if (carrier === "web") syncBusinessViewKey(viewKey);
+					lastPrivateViewKey = viewKey;
+					hadPrivateSession = true;
+				} else if (snapshot.identity.status === "signed-in") {
+					hadPrivateSession = true;
+				}
+			}
+
+			const prevIdentity = previousIdentityStatus;
+			previousIdentityStatus = snapshot.identity.status;
+
+			setState((previous) => {
+				let revoked = previous.revoked;
+				if (revokedNow) {
+					revoked = true;
+				} else if (explicitSignOut) {
+					revoked = false;
+				} else if (
+					snapshot.identity.status === "signed-in" &&
+					(detail?.reason === "connected" ||
+						snapshot.runtime.status === "connected" ||
+						(prevIdentity !== null && prevIdentity !== "signed-in"))
+				) {
+					revoked = false;
+				}
+				const resetOnRevokeClear = explicitSignOut && previous.revoked;
+				return {
+					shell,
+					snapshot,
+					scope: revoked ? null : scope,
+					viewKey: revoked ? null : viewKey,
+					retained: revoked ? false : detail ? detail.retained : Boolean(snapshot.webView),
+					reason: revokedNow ? "revoked" : explicitSignOut ? "signed-out" : detail ? detail.reason : previous.reason,
+					revoked,
+					sessionEpoch: shouldResetPrivate || resetOnRevokeClear ? previous.sessionEpoch + 1 : previous.sessionEpoch,
+				};
+			});
+		};
+
+		const onStateChange = (event: NimiShellEvents["nimi:state-change"]) => {
+			if (attached) syncFromSnapshot(attached, undefined, event.detail?.snapshot);
+		};
+		const onScopeChange = (event: NimiShellEvents["nimi:scope-change"]) => {
+			if (attached) syncFromSnapshot(attached, event.detail);
+		};
+		const onRevoked = () => {
+			if (!attached) return;
+			const hadPrivate =
+				hadPrivateSession || lastPrivateViewKey !== null || (carrier === "web" && hasBusinessBinding());
+			if (carrier === "web") clearBusinessBinding();
+			lastPrivateViewKey = null;
+			hadPrivateSession = false;
+			const shell = attached;
+			setState((previous) => ({
+				...previous,
+				shell,
+				snapshot: shell.snapshot,
+				scope: null,
+				viewKey: null,
+				retained: false,
+				reason: "revoked",
+				revoked: true,
+				sessionEpoch: hadPrivate ? previous.sessionEpoch + 1 : previous.sessionEpoch,
+			}));
 		};
 
 		void waitForNimiShell({ signal: controller.signal, timeoutMs: 0 })
 			.then((shell) => {
 				if (controller.signal.aborted) return;
 				attached = shell;
-				sync(shell);
-				shell.addEventListener("nimi:state-change", onStateChange);
-				shell.addEventListener("nimi:scope-change", onScopeChange);
 				if (carrier === "web") {
 					unobserveSignOut = observeShellSignOut(shell);
 				}
+				syncFromSnapshot(shell);
+				shell.addEventListener("nimi:state-change", onStateChange);
+				shell.addEventListener("nimi:scope-change", onScopeChange);
+				shell.addEventListener("nimi:revoked", onRevoked);
 			})
 			.catch(() => undefined);
 
@@ -135,6 +249,7 @@ function useNimiShellState(carrier: "desktop" | "web") {
 			if (attached) {
 				attached.removeEventListener("nimi:state-change", onStateChange);
 				attached.removeEventListener("nimi:scope-change", onScopeChange);
+				attached.removeEventListener("nimi:revoked", onRevoked);
 			}
 		};
 	}, [carrier]);
@@ -150,7 +265,7 @@ function ResumeShellFrame({
 	invokeDesktopCommand?: DesktopShellInvoke | undefined;
 }) {
 	const desktop = carrier === "desktop";
-	const { shell, snapshot, scope, viewKey } = useNimiShellState(carrier);
+	const { shell, snapshot, scope, viewKey, revoked, sessionEpoch } = useNimiShellState(carrier);
 	useEffect(() => {
 		const slots = shell?.bootstrap.aiSlots;
 		if (!shell || !slots) return;
@@ -180,7 +295,8 @@ function ResumeShellFrame({
 			? (slotId?: ResumeModelSlot) => shell.openCenter(slotId ? { section: "models", slotId } : { section: "models" })
 			: null;
 
-	if (!identitySignal || snapshot?.pendingRevocation) return null;
+	if (isRevokedSnapshot(snapshot) || revoked) return null;
+	if (desktop && !identitySignal) return null;
 	return (
 		<div className="relative isolate h-dvh min-h-0 overflow-auto [contain:layout_paint]">
 			<DesktopShellInvokeContext.Provider value={invokeDesktopCommand ?? null}>
@@ -194,9 +310,14 @@ function ResumeShellFrame({
 									{zh ? "正在连接简历工作区…" : "Connecting to your resumes…"}
 								</p>
 							)
-						) : viewKey ? (
-							<BrowserEditor key={viewKey} scope={scope} identitySignal={identitySignal} />
-						) : null}
+						) : (
+							<BrowserEditor
+								key={`web-${sessionEpoch}`}
+								scope={scope}
+								identitySignal={identitySignal}
+								viewKey={viewKey}
+							/>
+						)}
 					</Suspense>
 				</ResumeModelSettingsContext.Provider>
 			</DesktopShellInvokeContext.Provider>

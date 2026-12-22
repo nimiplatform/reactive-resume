@@ -110,14 +110,26 @@ export async function resumeTextSelection() {
 	};
 }
 
-export function resumeLanguageModel(beforeDispatch: (signal: AbortSignal, model: string) => Promise<void>) {
+export function resumeLanguageModel(
+	beforeDispatch: (signal: AbortSignal, model: string) => Promise<void>,
+	toolTimeoutMs?: number,
+) {
 	const scope = resumeRuntime();
 	const selectedModel = scope.textModel;
 	if (!scope.selection || !selectedModel) throw new Error("Choose a text model in Nimi model settings.");
+	const binding = { ai: scope.ai, selection: scope.selection };
+	const toolModel =
+		toolTimeoutMs === undefined
+			? undefined
+			: createNimiLocalAppVercelLanguageModel({ ...binding, timeoutMs: toolTimeoutMs });
 	const metered = wrapLanguageModel({
-		model: createNimiLocalAppVercelLanguageModel({ ai: scope.ai, selection: scope.selection }),
+		model: createNimiLocalAppVercelLanguageModel(binding),
 		middleware: {
 			specificationVersion: "v4",
+			// Only assistant streams declaring tools qualify for longer deadlines. PDF transcription shares this model.
+			wrapStream({ params, doStream }) {
+				return toolModel && params.tools?.length ? toolModel.doStream(params) : doStream();
+			},
 			async transformParams({ params }) {
 				const signal = params.abortSignal ? AbortSignal.any([scope.signal, params.abortSignal]) : scope.signal;
 				signal.throwIfAborted();

@@ -12,6 +12,7 @@ export async function callDocument(
 	code: string,
 	operation: "resume.read" | "resume.save" | "resume.status",
 	edit?: Edit,
+	stableViewKey?: string | null,
 ) {
 	const api = scope.client.integration;
 	const selected = code ? documentTarget() : undefined;
@@ -45,7 +46,7 @@ export async function callDocument(
 	if (operation === "resume.save" && !target.permittedOperations.includes(operation))
 		throw new Error(zh ? "请在 Nimi Home 中允许保存简历。" : "Allow saving this resume in Nimi Home.");
 	scope.signal.throwIfAborted();
-	if (!code) bindDocumentTarget(target.targetRef);
+	if (!code) bindDocumentTarget(target.targetRef, stableViewKey ?? scope.viewKey);
 	let call = await api.invoke({
 		targetRef: target.targetRef,
 		operation,

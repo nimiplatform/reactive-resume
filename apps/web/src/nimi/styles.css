@@ -154,6 +154,24 @@ button.rr-primary {
 	gap: 10px;
 	justify-items: start;
 }
+.rr-experience {
+	border: 1px solid var(--color-line, #dfdeda);
+	border-radius: 8px;
+	padding: 12px;
+	display: grid;
+	gap: 10px;
+}
+.rr-experience legend {
+	padding: 0 6px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--color-ink-2, #4f4d47);
+}
+.rr-experience-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
 .rr-link {
 	text-decoration: underline;
 	text-underline-offset: 3px;

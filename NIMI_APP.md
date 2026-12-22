@@ -12,7 +12,7 @@ Use the Nimi button at the edge of the window to choose a text model. In the edi
 
 ## Edit one resume in your browser
 
-Keep Reactive Resume open on your PC and sign in to the business account that owns the resume. In the browser, sign in to Nimi and choose **Request connection**. Open the resume in the desktop editor, choose **Connect a browser**, compare the request number and allow it.
+You can edit and preview the sample resume or download a PDF directly in your browser without signing in. To work on a personal resume, keep Reactive Resume open on your PC and sign in to the business account that owns the resume. In the browser, choose **Request connection** (signing in to Nimi when prompted). Open the resume in the desktop editor, choose **Connect a browser**, compare the request number and allow it.
 
 For one hour, signed-in sessions of that Web App source under your Nimi account can read this entire document, edit its headline and summary, and download a PDF. The writing assistant asks before sending the headline and summary to your selected model. **Use this wording** puts the suggestion in your draft. **Save on PC** writes the changes to the original document. If another editor saves first, review the newer version before saving your draft.
 

@@ -14,7 +14,7 @@ locales:
     display_name: Reactive Resume
     summary: 在页面编辑器里整理经历和求职材料，使用选定的 Nimi 模型，根据简历已有内容起草修改建议。
 surface_tone: auto
-access_mode: auth-required
+access_mode: guest-preview
 app_access:
   - runtime.consume
   - integration.consume
