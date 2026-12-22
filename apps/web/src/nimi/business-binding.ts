@@ -1,23 +1,13 @@
 import type { NimiAppScope, NimiAppSessionSnapshot, NimiShellElement, NimiShellEvents } from "@nimiplatform/app-shell";
 
-export const NIMI_REVOCATION_REASON_CODES = new Set([
-	"RUNTIME_CLIENT_SOURCE_PAUSED",
-	"RUNTIME_CLIENT_NOT_ADMITTED",
-	"SOURCE_NOT_ALLOWED",
-	"RUNTIME_CLIENT_CONTEXT_INVALID",
-	"PRIMARY_RUNTIME_BINDING_CHANGED",
-	"RUNTIME_CLIENT_SOURCE_CHANGED",
-]);
-
 export function isRevokedSnapshot(snapshot: NimiAppSessionSnapshot | null): boolean {
-	if (!snapshot) return false;
-	return Boolean(snapshot.pendingRevocation) || NIMI_REVOCATION_REASON_CODES.has(snapshot.issue?.reasonCode ?? "");
+	return snapshot?.revoked === true;
 }
 
 export function resolveSnapshotScope(snapshot: NimiAppSessionSnapshot | null): NimiAppScope | null {
 	if (!snapshot) return null;
 	if (snapshot.runtime.status === "connected") return snapshot.runtime.scope;
-	return snapshot.webView?.scope ?? null;
+	return snapshot.view?.scope ?? null;
 }
 
 export function resolveStableViewKey(
@@ -25,7 +15,7 @@ export function resolveStableViewKey(
 	snapshot: NimiAppSessionSnapshot | null,
 	scope: NimiAppScope | null,
 ): string | null {
-	return detailViewKey ?? snapshot?.webView?.viewKey ?? scope?.viewKey ?? null;
+	return detailViewKey ?? snapshot?.view?.viewKey ?? scope?.viewKey ?? null;
 }
 
 export const documentGrantKey = "reactive-resume.selected-document.v1";

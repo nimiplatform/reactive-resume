@@ -1,7 +1,7 @@
 {
 	"name": "reactive-resume",
 	"description": "Reactive Resume is a free and open-source resume builder that makes it easy to create, update, and share your resume.",
-	"version": "6.1.6",
+	"version": "6.1.7",
 	"private": true,
 	"license": "MIT",
 	"author": {
@@ -82,7 +82,7 @@
 		"@commitlint/config-conventional": "^21.3.0",
 		"@dotenvx/dotenvx": "^2.38.2",
 		"@electron/packager": "^20.3.0",
-		"@nimiplatform/app-tools": "^0.18.0",
+		"@nimiplatform/app-tools": "^0.18.1",
 		"@nimiplatform/nimi-coding": "^0.7.1",
 		"@playwright/test": "^1.65.1",
 		"@reactive-resume/config": "workspace:*",
@@ -115,9 +115,9 @@
 	},
 	"main": "dist-electron/main.js",
 	"dependencies": {
-		"@nimiplatform/app-shell": "^0.27.0",
+		"@nimiplatform/app-shell": "^0.28.0",
 		"@nimiplatform/kit": "^0.27.0",
-		"@nimiplatform/sdk": "^0.27.0"
+		"@nimiplatform/sdk": "^0.27.1"
 	},
 	"optionalDependencies": {
 		"@embedded-postgres/windows-x64": "catalog:",

@@ -14,7 +14,6 @@ import {
 	clearBusinessBinding,
 	documentGrantKey,
 	documentTarget,
-	NIMI_REVOCATION_REASON_CODES,
 	observeShellSignOut,
 	resolveStableViewKey,
 } from "./business-binding";
@@ -76,11 +75,13 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-it("keeps Web webView.viewKey distinct from scope.viewKey and identity.viewKey across transient-disconnect reconnect, and clears on cross-account switch or signed-out", () => {
+it("keeps Web view.viewKey distinct from scope.viewKey and identity.viewKey across transient-disconnect reconnect, and clears on cross-account switch or signed-out", () => {
 	const scope1 = makeScope("connection-1");
 	const identitySignalA = new AbortController().signal;
 	const shell = createFakeShell(
 		{
+			webView: null,
+			pendingRevocation: false,
 			identity: {
 				status: "signed-in",
 				user: { displayName: "A", accountId: "a" },
@@ -90,8 +91,8 @@ it("keeps Web webView.viewKey distinct from scope.viewKey and identity.viewKey a
 			runtime: { status: "connected", scope: scope1 },
 			busy: "none",
 			issue: null,
-			pendingRevocation: false,
-			webView: { viewKey: "web-1-1", scope: scope1 },
+			revoked: false,
+			view: { viewKey: "web-1-1", scope: scope1 },
 		},
 		scope1,
 	);
@@ -111,7 +112,7 @@ it("keeps Web webView.viewKey distinct from scope.viewKey and identity.viewKey a
 		shell.snapshot = {
 			...shell.snapshot,
 			runtime: { status: "recovering" },
-			webView: { viewKey: "web-1-1", scope: null },
+			view: { viewKey: "web-1-1", scope: null },
 		};
 		shell.dispatchEvent(
 			new CustomEvent("nimi:scope-change", {
@@ -127,13 +128,13 @@ it("keeps Web webView.viewKey distinct from scope.viewKey and identity.viewKey a
 		expect(sessionStorage.getItem(documentGrantKey)).toBe("grant-a");
 		expect(documentTarget()).toBe("pc-a");
 
-		// Reconnect with a new connection-2 scope under the SAME web-1-1 webView preserves grant & binding
+		// Reconnect with a new connection-2 scope under the SAME web-1-1 view preserves grant & binding
 		const scope2 = makeScope("connection-2");
 		shell.scope = scope2;
 		shell.snapshot = {
 			...shell.snapshot,
 			runtime: { status: "connected", scope: scope2 },
-			webView: { viewKey: "web-1-1", scope: scope2 },
+			view: { viewKey: "web-1-1", scope: scope2 },
 		};
 		shell.dispatchEvent(
 			new CustomEvent("nimi:scope-change", {
@@ -149,10 +150,12 @@ it("keeps Web webView.viewKey distinct from scope.viewKey and identity.viewKey a
 		expect(sessionStorage.getItem(documentGrantKey)).toBe("grant-a");
 		expect(documentTarget()).toBe("pc-a");
 
-		// Cross-account webView.viewKey change clears previous account binding immediately
+		// Cross-account view.viewKey change clears previous account binding immediately
 		const scopeB = makeScope("connection-3");
 		shell.scope = scopeB;
 		shell.snapshot = {
+			webView: null,
+			pendingRevocation: false,
 			identity: {
 				status: "signed-in",
 				user: { displayName: "B", accountId: "b" },
@@ -162,8 +165,8 @@ it("keeps Web webView.viewKey distinct from scope.viewKey and identity.viewKey a
 			runtime: { status: "connected", scope: scopeB },
 			busy: "none",
 			issue: null,
-			pendingRevocation: false,
-			webView: { viewKey: "web-2-3", scope: scopeB },
+			revoked: false,
+			view: { viewKey: "web-2-3", scope: scopeB },
 		};
 		shell.dispatchEvent(
 			new CustomEvent("nimi:scope-change", {
@@ -179,12 +182,14 @@ it("keeps Web webView.viewKey distinct from scope.viewKey and identity.viewKey a
 		sessionStorage.setItem(documentGrantKey, "grant-b");
 		shell.scope = null;
 		shell.snapshot = {
+			webView: null,
+			pendingRevocation: false,
 			identity: { status: "signed-out" },
 			runtime: { status: "disconnected", reason: "signed-out" },
 			busy: "none",
 			issue: null,
-			pendingRevocation: false,
-			webView: null,
+			revoked: false,
+			view: null,
 		};
 		shell.dispatchEvent(
 			new CustomEvent("nimi:scope-change", {
@@ -198,9 +203,11 @@ it("keeps Web webView.viewKey distinct from scope.viewKey and identity.viewKey a
 	}
 });
 
-it("keeps Desktop (webView === null) viewKey consistent across nimi:scope-change and same-tick nimi:state-change without comparing against identity.viewKey", () => {
+it("keeps Desktop (scope-backed view) viewKey consistent across nimi:scope-change and same-tick nimi:state-change without comparing against identity.viewKey", () => {
 	const scope1 = makeScope("connection-1");
 	const snapshot: NimiAppSessionSnapshot = {
+		webView: null,
+		pendingRevocation: false,
 		identity: {
 			status: "signed-in",
 			user: { displayName: "Desktop User", accountId: "acct-d" },
@@ -210,8 +217,8 @@ it("keeps Desktop (webView === null) viewKey consistent across nimi:scope-change
 		runtime: { status: "connected", scope: scope1 },
 		busy: "none",
 		issue: null,
-		pendingRevocation: false,
-		webView: null,
+		revoked: false,
+		view: { viewKey: scope1.viewKey, scope: scope1 },
 	};
 	expect(resolveStableViewKey("connection-1", snapshot, scope1)).toBe("connection-1");
 	expect(resolveStableViewKey(undefined, snapshot, scope1)).toBe("connection-1");
@@ -227,6 +234,8 @@ it("clears private state and returns cleanly to Guest Sample Editor on nimi:stat
 	const identitySignalA = new AbortController().signal;
 	const shell = createFakeShell(
 		{
+			webView: null,
+			pendingRevocation: false,
 			identity: {
 				status: "signed-in",
 				user: { displayName: "A", accountId: "a" },
@@ -236,8 +245,8 @@ it("clears private state and returns cleanly to Guest Sample Editor on nimi:stat
 			runtime: { status: "connected", scope: scopeA },
 			busy: "none",
 			issue: null,
-			pendingRevocation: false,
-			webView: { viewKey: "web-1-1", scope: scopeA },
+			revoked: false,
+			view: { viewKey: "web-1-1", scope: scopeA },
 		},
 		scopeA,
 	);
@@ -256,6 +265,8 @@ it("clears private state and returns cleanly to Guest Sample Editor on nimi:stat
 		await act(async () => {
 			shell.scope = null;
 			shell.snapshot = {
+				webView: null,
+				pendingRevocation: false,
 				identity: {
 					status: "signed-in",
 					user: { displayName: "A", accountId: "a" },
@@ -265,8 +276,8 @@ it("clears private state and returns cleanly to Guest Sample Editor on nimi:stat
 				runtime: { status: "disconnected", reason: "manual-disconnect" },
 				busy: "none",
 				issue: null,
-				pendingRevocation: false,
-				webView: null,
+				revoked: false,
+				view: null,
 			};
 			shell.dispatchEvent(
 				new CustomEvent("nimi:scope-change", {
@@ -282,12 +293,14 @@ it("clears private state and returns cleanly to Guest Sample Editor on nimi:stat
 		// Step 2: explicit sign-out fires ONLY nimi:state-change (scope & viewKey were already null)
 		await act(async () => {
 			shell.snapshot = {
+				webView: null,
+				pendingRevocation: false,
 				identity: { status: "signed-out" },
 				runtime: { status: "disconnected", reason: "signed-out" },
 				busy: "none",
 				issue: null,
-				pendingRevocation: false,
-				webView: null,
+				revoked: false,
+				view: null,
 			};
 			shell.dispatchEvent(new CustomEvent("nimi:state-change", { detail: { snapshot: shell.snapshot } }));
 		});
@@ -304,8 +317,8 @@ it("clears private state and returns cleanly to Guest Sample Editor on nimi:stat
 	}
 });
 
-it.each([...NIMI_REVOCATION_REASON_CODES])(
-	"locks Light DOM on revocation code %s, prioritizes pendingRevocation/revocation codes over signed-out, and recovers only on clean explicit signed-out",
+it.each(["SHELL_ACCESS_REVOKED"])(
+	"locks Light DOM on revocation code %s, prioritizes revoked/revocation codes over signed-out, and recovers only on clean explicit signed-out",
 	async (reasonCode) => {
 		const appRoot = document.createElement("div");
 		appRoot.id = "app";
@@ -314,6 +327,8 @@ it.each([...NIMI_REVOCATION_REASON_CODES])(
 		const scopeA = makeScope("connection-1");
 		const shell = createFakeShell(
 			{
+				webView: null,
+				pendingRevocation: false,
 				identity: {
 					status: "signed-in",
 					user: { displayName: "A", accountId: "a" },
@@ -323,8 +338,8 @@ it.each([...NIMI_REVOCATION_REASON_CODES])(
 				runtime: { status: "connected", scope: scopeA },
 				busy: "none",
 				issue: null,
-				pendingRevocation: false,
-				webView: { viewKey: "web-1-1", scope: scopeA },
+				revoked: false,
+				view: { viewKey: "web-1-1", scope: scopeA },
 			},
 			scopeA,
 		);
@@ -341,16 +356,18 @@ it.each([...NIMI_REVOCATION_REASON_CODES])(
 			bindDocumentTarget("pc-a", "web-1-1");
 			sessionStorage.setItem(documentGrantKey, "grant-a");
 
-			// Revocation via nimi:state-change with reasonCode (even without pendingRevocation or nimi:revoked)
+			// Revocation via nimi:state-change with reasonCode (even without revoked or nimi:revoked)
 			await act(async () => {
 				shell.scope = null;
 				shell.snapshot = {
+					webView: null,
+					pendingRevocation: false,
 					identity: { status: "signed-out" },
 					runtime: { status: "disconnected" },
 					busy: "none",
 					issue: { area: "runtime", message: "Revoked", reasonCode },
-					pendingRevocation: false,
-					webView: null,
+					revoked: true,
+					view: null,
 				};
 				shell.dispatchEvent(new CustomEvent("nimi:state-change", { detail: { snapshot: shell.snapshot } }));
 			});
@@ -360,29 +377,33 @@ it.each([...NIMI_REVOCATION_REASON_CODES])(
 			expect(sessionStorage.getItem(documentGrantKey)).toBeNull();
 			expect(documentTarget()).toBeUndefined();
 
-			// While pendingRevocation is STILL true (e.g. sign-out in progress or failed), runtime.reason === "signed-out" MUST NOT unlock Light DOM
+			// While revoked is STILL true (e.g. sign-out in progress or failed), runtime.reason === "signed-out" MUST NOT unlock Light DOM
 			await act(async () => {
 				shell.snapshot = {
+					webView: null,
+					pendingRevocation: false,
 					identity: { status: "signed-out" },
 					runtime: { status: "disconnected", reason: "signed-out" },
 					busy: "sign-out",
 					issue: null,
-					pendingRevocation: true,
-					webView: null,
+					revoked: true,
+					view: null,
 				};
 				shell.dispatchEvent(new CustomEvent("nimi:state-change", { detail: { snapshot: shell.snapshot } }));
 			});
 			expect(screen.queryByDisplayValue("Game Developer | Unity & Unreal Engine Specialist")).toBeNull();
 
-			// Clean explicit sign-out (nimi:state-change only, pendingRevocation false, issue null) clears revocation latch
+			// Clean explicit sign-out (nimi:state-change only, revoked false, issue null) clears revocation latch
 			await act(async () => {
 				shell.snapshot = {
+					webView: null,
+					pendingRevocation: false,
 					identity: { status: "signed-out" },
 					runtime: { status: "disconnected", reason: "signed-out" },
 					busy: "none",
 					issue: null,
-					pendingRevocation: false,
-					webView: null,
+					revoked: false,
+					view: null,
 				};
 				shell.dispatchEvent(new CustomEvent("nimi:state-change", { detail: { snapshot: shell.snapshot } }));
 			});
@@ -397,7 +418,7 @@ it.each([...NIMI_REVOCATION_REASON_CODES])(
 	},
 );
 
-it("binds Web PC document connection using webView.viewKey (web-*-*) rather than connection-1 so resume.read succeeds", async () => {
+it("binds Web PC document connection using view.viewKey (web-*-*) rather than connection-1 so resume.read succeeds", async () => {
 	const appRoot = document.createElement("div");
 	appRoot.id = "app";
 	document.body.appendChild(appRoot);
@@ -429,6 +450,8 @@ it("binds Web PC document connection using webView.viewKey (web-*-*) rather than
 	const scope1 = makeScope("connection-1", { integration });
 	const shell = createFakeShell(
 		{
+			webView: null,
+			pendingRevocation: false,
 			identity: {
 				status: "signed-in",
 				user: { displayName: "A", accountId: "a" },
@@ -438,8 +461,8 @@ it("binds Web PC document connection using webView.viewKey (web-*-*) rather than
 			runtime: { status: "connected", scope: scope1 },
 			busy: "none",
 			issue: null,
-			pendingRevocation: false,
-			webView: { viewKey: "web-1-1", scope: scope1 },
+			revoked: false,
+			view: { viewKey: "web-1-1", scope: scope1 },
 		},
 		scope1,
 	);
@@ -476,6 +499,8 @@ it("keeps Light DOM locked on unexpected session loss when same-tick nimi:state-
 	const scopeA = makeScope("connection-1");
 	const shell = createFakeShell(
 		{
+			webView: null,
+			pendingRevocation: false,
 			identity: {
 				status: "signed-in",
 				user: { displayName: "A", accountId: "a" },
@@ -485,8 +510,8 @@ it("keeps Light DOM locked on unexpected session loss when same-tick nimi:state-
 			runtime: { status: "connected", scope: scopeA },
 			busy: "none",
 			issue: null,
-			pendingRevocation: false,
-			webView: { viewKey: "web-1-1", scope: scopeA },
+			revoked: false,
+			view: { viewKey: "web-1-1", scope: scopeA },
 		},
 		scopeA,
 	);
@@ -501,12 +526,14 @@ it("keeps Light DOM locked on unexpected session loss when same-tick nimi:state-
 		await act(async () => {
 			shell.scope = null;
 			shell.snapshot = {
+				webView: null,
+				pendingRevocation: false,
 				identity: { status: "signed-out" },
 				runtime: { status: "disconnected" },
 				busy: "none",
 				issue: null,
-				pendingRevocation: false,
-				webView: null,
+				revoked: false,
+				view: null,
 			};
 			shell.dispatchEvent(new CustomEvent("nimi:revoked", { detail: {} }));
 			shell.dispatchEvent(

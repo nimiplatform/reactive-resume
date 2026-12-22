@@ -93,7 +93,7 @@
 		"unique-names-generator": "^4.7.1",
 		"uuid": "^14.0.3",
 		"zod": "catalog:",
-		"@nimiplatform/sdk": "^0.27.0",
+		"@nimiplatform/sdk": "^0.27.1",
 		"@nimiplatform/sdk-adapter-vercel-ai": "^0.11.0",
 		"@nimiplatform/kit": "^0.27.0",
 		"word-extractor": "1.0.4"

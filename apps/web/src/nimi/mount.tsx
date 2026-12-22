@@ -114,7 +114,7 @@ function useNimiShellState(carrier: "desktop" | "web") {
 			snapshot,
 			scope: revoked ? null : scope,
 			viewKey,
-			retained: revoked ? false : Boolean(snapshot?.webView),
+			retained: revoked ? false : Boolean(snapshot?.view),
 			reason: revoked ? "revoked" : null,
 			revoked,
 			sessionEpoch: 0,
@@ -143,7 +143,7 @@ function useNimiShellState(carrier: "desktop" | "web") {
 			const scope = detail ? detail.scope : resolveSnapshotScope(snapshot);
 			const viewKey = resolveStableViewKey(detail?.viewKey, snapshot, scope);
 
-			// Check pendingRevocation and all 6 @nimiplatform/app-shell@0.27.0 revocation reason codes FIRST.
+			// A revoked session takes precedence over connection and sign-out events.
 			const revokedNow = detail?.reason === "revoked" || isRevokedSnapshot(snapshot);
 			const explicitSignOut = !revokedNow && (detail?.reason === "signed-out" || isExplicitSignOut(snapshot));
 			const crossAccount = !revokedNow && Boolean(lastPrivateViewKey && viewKey && lastPrivateViewKey !== viewKey);
@@ -194,7 +194,7 @@ function useNimiShellState(carrier: "desktop" | "web") {
 					snapshot,
 					scope: revoked ? null : scope,
 					viewKey: revoked ? null : viewKey,
-					retained: revoked ? false : detail ? detail.retained : Boolean(snapshot.webView),
+					retained: revoked ? false : detail ? detail.retained : Boolean(snapshot.view),
 					reason: revokedNow ? "revoked" : explicitSignOut ? "signed-out" : detail ? detail.reason : previous.reason,
 					revoked,
 					sessionEpoch: shouldResetPrivate || resetOnRevokeClear ? previous.sessionEpoch + 1 : previous.sessionEpoch,
