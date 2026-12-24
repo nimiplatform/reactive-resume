@@ -28,4 +28,4 @@ To publish, open **Share** and enter the HTTPS origin of a Reactive Resume insta
 
 For desktop editing, keep Nimi Home and its Runtime available on the same PC. Voice practice needs separate transcription and speech models. If the browser cannot find a resume service, open the desktop app and check in Nimi Home that this Web App can request, read and save a selected resume.
 
-Reactive Resume is by Amruth Pillai and contributors, under the MIT License. [User guide](https://docs.rxresu.me) · [Nimi edition support](https://github.com/nimiplatform/reactive-resume/issues)
+Reactive Resume is by Amruth Pillai and contributors, under the MIT License. [User guide](https://docs.rxresu.me) · [Nimi edition support](https://github.com/nimiplatform/nimi/issues)

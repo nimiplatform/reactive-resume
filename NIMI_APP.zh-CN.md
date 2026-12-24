@@ -28,4 +28,4 @@
 
 使用桌面编辑器时，请保持同一台电脑上的 Nimi Home 和 Runtime 可用。语音练习需要单独设置转写和朗读模型。若浏览器找不到简历服务，请打开桌面版，并在 Nimi Home 确认该 Web 应用拥有请求连接、读取和保存所选简历的权限。
 
-Reactive Resume 由 Amruth Pillai 和贡献者开发，采用 MIT 许可证。[用户指南](https://docs.rxresu.me) · [Nimi 版本问题反馈](https://github.com/nimiplatform/reactive-resume/issues)
+Reactive Resume 由 Amruth Pillai 和贡献者开发，采用 MIT 许可证。[用户指南](https://docs.rxresu.me) · [Nimi 版本问题反馈](https://github.com/nimiplatform/nimi/issues)
