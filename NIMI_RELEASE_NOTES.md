@@ -1,3 +1,7 @@
+# Reactive Resume 6.1.8 for Nimi
+
+- Remove pnpm-generated `node_modules/.bin` symlinks during macOS server staging so Apple Silicon bundle sealing passes cleanly, and publish dual-platform packages via `@nimiplatform/app-tools@0.18.4`.
+
 # Reactive Resume 6.1.7 for Nimi
 
 - The resume editor checks access on opening and stops using the previous workspace when the account changes.

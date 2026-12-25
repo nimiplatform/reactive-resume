@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { build } from "esbuild";
 import { parse, stringify } from "yaml";
@@ -94,6 +94,14 @@ export async function stageResumeServer(appRoot, stagingRoot) {
 		},
 	);
 	const dependencies = path.join(install, "node_modules");
+	// On POSIX, pnpm install links package CLIs into node_modules/**/.bin, which macOS codesign rejects inside Resources.
+	const binDirs = [];
+	for (const entry of await readdir(dependencies, { recursive: true, withFileTypes: true })) {
+		if (entry.isDirectory() && entry.name === ".bin") {
+			binDirs.push(path.join(entry.parentPath, entry.name));
+		}
+	}
+	await Promise.all(binDirs.map((dir) => rm(dir, { recursive: true, force: true })));
 	await rename(dependencies, path.join(server, "node_modules"));
 	for (const folder of ["prompts", "wasm"]) {
 		await cp(path.join(appRoot, "apps/server/dist", folder), path.join(server, "dist", folder), { recursive: true });
